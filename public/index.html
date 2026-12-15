@@ -49,13 +49,14 @@ h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 </style>
 <div class="bar">
-  <input id="q" type="search" placeholder="Pesquisar itens, notas, etiquetas…" aria-label="Pesquisar">
+  <input id="q" type="search" placeholder="Pesquisar patrimônio, série, modelo, setor…" aria-label="Pesquisar">
   <select id="sort" aria-label="Ordenar">
     <option value="upd">Mais recentes</option><option value="due">Por data</option><option value="pri">Por prioridade</option><option value="az">A–Z</option>
   </select>
   <button id="menuBtn" aria-label="Exportar e backup">⋯ Exportar</button>
 </div>
 <div class="chips" id="stChips"></div>
+<div class="chips" id="setChips" style="padding-top:0"></div>
 <div class="chips" id="listChips" style="padding-top:0"></div>
 
 <style>
@@ -87,6 +88,11 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
 .f{display:grid;gap:4px;margin-bottom:12px}
 .f label,.lbl{font-size:13px;font-weight:700;color:var(--soft)}
 .row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.idf{border:2px solid var(--yel);border-radius:14px;padding:8px 12px 2px;margin:0 0 12px}
+.idf legend{font-weight:800;padding:0 6px}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.idl{font-size:13px;margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 10px}
+.idl b{background:var(--yel);color:#101418;border-radius:6px;padding:0 6px}
 .pri{display:flex;gap:6px}
 .pri button{flex:1;padding:0 4px;font-size:14px;border-width:2px}
 .pri button[aria-pressed=true]{color:#fff}
@@ -114,6 +120,17 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
   <form class="sheet" id="ed" autocomplete="off">
     <h2 id="edH">Novo item</h2>
     <div class="f"><label for="fTitle">Título</label><input id="fTitle" required maxlength="200"></div>
+    <fieldset class="idf">
+      <legend>Identificação</legend>
+      <div class="f"><span class="lbl">Número de patrimônio (até 3)</span>
+        <div class="row3"><input id="fPat0" inputmode="numeric" placeholder="Patrimônio 1" aria-label="Patrimônio 1"><input id="fPat1" inputmode="numeric" placeholder="Patrimônio 2" aria-label="Patrimônio 2"><input id="fPat2" inputmode="numeric" placeholder="Patrimônio 3" aria-label="Patrimônio 3"></div></div>
+      <div class="f"><label for="fSerie">Número de série</label><input id="fSerie" autocapitalize="characters"></div>
+      <div class="row">
+        <div class="f"><label for="fTipo">Tipo</label><input id="fTipo" list="dlTipos" placeholder="Ex.: Notebook, Impressora"><datalist id="dlTipos"></datalist></div>
+        <div class="f"><label for="fModelo">Modelo/nome</label><input id="fModelo" placeholder="Ex.: Dell Latitude 5420"></div>
+      </div>
+      <div class="f"><label for="fSetor">Setor</label><input id="fSetor" list="dlSetores" placeholder="Ex.: RH, Financeiro"><datalist id="dlSetores"></datalist></div>
+    </fieldset>
     <div class="f"><label for="fNotes">Descrição</label><textarea id="fNotes" rows="3"></textarea></div>
     <div class="row">
       <div class="f"><label for="fList">Lista</label><input id="fList" list="dlLists" placeholder="Ex.: Casa, Trabalho"><datalist id="dlLists"></datalist></div>

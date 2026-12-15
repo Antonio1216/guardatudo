@@ -6,7 +6,8 @@ const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 const PRI=[{n:'Nenhuma',c:'var(--p0)'},{n:'Baixa',c:'var(--p1)'},{n:'Média',c:'var(--p2)'},{n:'Alta',c:'var(--p3)'}];
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
-let items=[],st='all',lst='';
+let items=[],st='all',lst='',sst='';
+const pats=x=>(x.patrimonio||[]).filter(Boolean);
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),3200)}
 function ask(t,p){return new Promise(r=>{$('#cfT').textContent=t;$('#cfP').textContent=p||'';$('#cfOv').classList.remove('hide');$('#cfY').onclick=()=>{$('#cfOv').classList.add('hide');r(true)};$('#cfN').onclick=()=>{$('#cfOv').classList.add('hide');r(false)}})}
@@ -26,27 +27,33 @@ async function savePhoto(file){const full=await resize(file,2560,.92),th=await r
 const blob2url=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 
 /* ---------- lista ---------- */
-function filtered(){const q=$('#q').value.trim().toLowerCase(),t=today();let a=items.filter(x=>{if(st==='pend'&&x.done)return false;if(st==='done'&&!x.done)return false;if(st==='late'&&(x.done||!x.due||x.due>=t))return false;if(st==='photo'&&!x.photos.length)return false;if(lst&&x.list!==lst)return false;if(q&&!(x.title+' '+x.notes+' '+x.list+' '+x.tags.join(' ')).toLowerCase().includes(q))return false;return true});
+function filtered(){const q=$('#q').value.trim().toLowerCase(),t=today();let a=items.filter(x=>{if(st==='pend'&&x.done)return false;if(st==='done'&&!x.done)return false;if(st==='late'&&(x.done||!x.due||x.due>=t))return false;if(st==='photo'&&!x.photos.length)return false;if(lst&&x.list!==lst)return false;if(sst&&(x.setor||'')!==sst)return false;if(q&&!(x.title+' '+x.notes+' '+x.list+' '+x.tags.join(' ')+' '+pats(x).join(' ')+' '+(x.serie||'')+' '+(x.tipo||'')+' '+(x.modelo||'')+' '+(x.setor||'')).toLowerCase().includes(q))return false;return true});
  const s=$('#sort').value;a.sort((x,y)=>x.done-y.done||(s==='due'?(x.due||'9999').localeCompare(y.due||'9999'):s==='pri'?y.priority-x.priority:s==='az'?x.title.localeCompare(y.title,'pt'):y.updated-x.updated));return a}
 function renderChips(){const t=today(),c={all:items.length,pend:items.filter(x=>!x.done).length,late:items.filter(x=>!x.done&&x.due&&x.due<t).length,done:items.filter(x=>x.done).length,photo:items.filter(x=>x.photos.length).length};
  $('#nPend').textContent=c.pend;
  $('#stChips').innerHTML=[['all','Todos'],['pend','Pendentes'],['late','Atrasados'],['done','Concluídos'],['photo','Com fotos']].map(([k,n])=>`<button class="chip" data-st="${k}" aria-pressed="${st===k}">${n} · ${c[k]}</button>`).join('');
  const L=[...new Set(items.map(x=>x.list).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));if(lst&&!L.includes(lst))lst='';
  $('#listChips').innerHTML=L.length?[`<button class="chip" data-l="" aria-pressed="${!lst}">Todas as listas</button>`,...L.map(l=>`<button class="chip" data-l="${esc(l)}" aria-pressed="${lst===l}">${esc(l)}</button>`)].join(''):'';
- $('#dlLists').innerHTML=L.map(l=>`<option value="${esc(l)}">`).join('')}
+ $('#dlLists').innerHTML=L.map(l=>`<option value="${esc(l)}">`).join('');
+ const uniq=k=>[...new Set(items.map(x=>x[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
+ const S=uniq('setor');if(sst&&!S.includes(sst))sst='';
+ $('#setChips').innerHTML=S.length?[`<button class="chip" data-s="" aria-pressed="${!sst}">Todos os setores</button>`,...S.map(l=>`<button class="chip" data-s="${esc(l)}" aria-pressed="${sst===l}">🏢 ${esc(l)}</button>`)].join(''):'';
+ $('#dlSetores').innerHTML=S.map(l=>`<option value="${esc(l)}">`).join('');
+ $('#dlTipos').innerHTML=uniq('tipo').map(l=>`<option value="${esc(l)}">`).join('')}
 function render(){renderChips();const a=filtered(),t=today();
  if(!items.length){$('#list').innerHTML='<div class="empty"><b>Nenhum item ainda</b>Toque em “+ Novo item” para criar o primeiro. Você pode anexar até 4 fotos em cada um.</div>';return}
  if(!a.length){$('#list').innerHTML='<div class="empty"><b>Nada encontrado</b>Mude o filtro ou a pesquisa.</div>';return}
  $('#list').innerHTML=a.map(x=>`<div class="it ${x.done?'done':''}" data-id="${esc(x.id)}">
 <button class="ck" role="checkbox" aria-checked="${x.done}" aria-label="Concluir" style="--pc:${PRI[x.priority].c}" data-ck></button>
 <div><button class="t" data-op>${esc(x.title)}</button>
+${(pats(x).length||x.serie||x.tipo||x.modelo||x.setor)?`<div class="idl">${pats(x).map(n=>`<b>Pat. ${esc(n)}</b>`).join('')}${x.serie?`<span>S/N ${esc(x.serie)}</span>`:''}${(x.tipo||x.modelo)?`<span>${esc([x.tipo,x.modelo].filter(Boolean).join(' · '))}</span>`:''}${x.setor?`<span>🏢 ${esc(x.setor)}</span>`:''}</div>`:''}
 <div class="meta">${x.list?`<span>📁 ${esc(x.list)}</span>`:''}${x.due?`<span class="${!x.done&&x.due<t?'late':''}">📅 ${fmtD(x.due)}</span>`:''}${x.photos.length?`<span>📷 ${x.photos.length}</span>`:''}${x.tags.map(g=>`<span class="tag">#${esc(g)}</span>`).join('')}</div>
 ${x.notes?`<div class="meta" style="margin-top:4px">${esc(x.notes.slice(0,140))}</div>`:''}</div>
 <div class="th" data-op>${x.photos.slice(0,3).map(p=>`<img alt="" loading="lazy" src="${fotoUrl(esc(p),1)}">`).join('')}</div></div>`).join('')}
 
 /* ---------- editor ---------- */
 let cur=null,draft=[];
-function openEd(it){cur=it||null;draft=it?[...it.photos]:[];$('#edH').textContent=it?'Editar item':'Novo item';$('#fTitle').value=it?.title||'';$('#fNotes').value=it?.notes||'';$('#fList').value=it?.list||lst||'';$('#fDue').value=it?.due||'';$('#fTags').value=(it?.tags||[]).join(', ');setPri(it?.priority||0);$('#delBtn').classList.toggle('hide',!it);renderSlots();$('#edOv').classList.remove('hide');setTimeout(()=>$('#fTitle').focus(),50)}
+function openEd(it){cur=it||null;draft=it?[...it.photos]:[];$('#edH').textContent=it?'Editar item':'Novo item';$('#fTitle').value=it?.title||'';$('#fNotes').value=it?.notes||'';$('#fList').value=it?.list||lst||'';$('#fDue').value=it?.due||'';$('#fTags').value=(it?.tags||[]).join(', ');[0,1,2].forEach(i=>$('#fPat'+i).value=(it?.patrimonio||[])[i]||'');$('#fSerie').value=it?.serie||'';$('#fTipo').value=it?.tipo||'';$('#fModelo').value=it?.modelo||'';$('#fSetor').value=it?.setor||(sst||'');setPri(it?.priority||0);$('#delBtn').classList.toggle('hide',!it);renderSlots();$('#edOv').classList.remove('hide');setTimeout(()=>$('#fTitle').focus(),50)}
 function setPri(p){$('#fPri').dataset.v=p;$('#fPri').innerHTML=PRI.map((x,i)=>`<button type="button" data-p="${i}" aria-pressed="${i==p}" style="border-color:${x.c};${i==p?'background:'+x.c:''}">${x.n}</button>`).join('')}
 function renderSlots(){$('#slots').innerHTML=[0,1,2,3].map(i=>draft[i]?`<div class="slot"><img alt="Foto ${i+1}" src="${fotoUrl(esc(draft[i]),1)}" data-full="${esc(draft[i])}"><button type="button" class="x" data-rm="${i}" aria-label="Remover foto">✕</button></div>`:`<div class="slot">Foto ${i+1}</div>`).join('');
  $('#camBtn').disabled=$('#galBtn').disabled=draft.length>=4}
@@ -54,7 +61,7 @@ async function addFiles(fs){const free=4-draft.length;const list=[...fs].slice(0
  for(const f of list){toast('Salvando foto…');try{draft.push(await savePhoto(f));renderSlots()}catch(e){toast('Não foi possível salvar uma das fotos')}}}
 async function saveEd(e){e.preventDefault();const title=$('#fTitle').value.trim();if(!title)return;const now=Date.now();
  const it=cur?{...cur}:{id:uid(),created:now,done:false};
- Object.assign(it,{title,notes:$('#fNotes').value.trim(),list:$('#fList').value.trim(),due:$('#fDue').value,priority:+$('#fPri').dataset.v,tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),photos:[...draft],updated:now});
+ Object.assign(it,{title,notes:$('#fNotes').value.trim(),list:$('#fList').value.trim(),due:$('#fDue').value,priority:+$('#fPri').dataset.v,tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),photos:[...draft],updated:now,patrimonio:[0,1,2].map(i=>$('#fPat'+i).value.trim()).filter(Boolean),serie:$('#fSerie').value.trim(),tipo:$('#fTipo').value.trim(),modelo:$('#fModelo').value.trim(),setor:$('#fSetor').value.trim()});
  try{await saveItem(it)}catch(err){return toast('Erro ao salvar: o servidor está rodando no Termux?')}
  const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
  hideEd();render();toast('Salvo no celular');setTimeout(checkBackup,1500)}
@@ -75,20 +82,21 @@ async function backupNow(){toast('Enviando para o Google Drive…');$('#sync').c
 
 /* ---------- exportação ---------- */
 function loadLib(src,g){return window[g]?Promise.resolve(window[g]):new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok(window[g]);s.onerror=()=>no(new Error('sem internet'));document.head.appendChild(s)})}
-const rows=a=>a.map(x=>({Título:x.title,Descrição:x.notes,Lista:x.list,Prioridade:PRI[x.priority].n,Data:fmtD(x.due),Etiquetas:x.tags.join(', '),Concluído:x.done?'Sim':'Não',Fotos:x.photos.length,Criado:new Date(x.created).toLocaleString('pt-BR'),Atualizado:new Date(x.updated).toLocaleString('pt-BR')}));
+const rows=a=>a.map(x=>({'Patrimônio 1':pats(x)[0]||'','Patrimônio 2':pats(x)[1]||'','Patrimônio 3':pats(x)[2]||'','Nº de série':x.serie||'',Tipo:x.tipo||'','Modelo/nome':x.modelo||'',Setor:x.setor||'',Título:x.title,Descrição:x.notes,Lista:x.list,Prioridade:PRI[x.priority].n,Data:fmtD(x.due),Etiquetas:x.tags.join(', '),Concluído:x.done?'Sim':'Não',Fotos:x.photos.length,Criado:new Date(x.created).toLocaleString('pt-BR'),Atualizado:new Date(x.updated).toLocaleString('pt-BR')}));
 const stamp=()=>today()+'_'+new Date().toTimeString().slice(0,5).replace(':','h');
 function save(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Arquivo salvo em Downloads: '+name)}
 const getBlob=async id=>(await fetch(fotoUrl(id))).blob();
 async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum item para exportar');return}
  if(kind==='csv'){const r=rows(a),h=Object.keys(r[0]);const c=v=>'"'+String(v).replace(/"/g,'""')+'"';save('guarda-tudo_'+stamp()+'.csv','﻿'+[h.map(c).join(';'),...r.map(o=>h.map(k=>c(o[k])).join(';'))].join('\r\n'))}
- if(kind==='xlsx'){toast('Gerando planilha…');const X=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const ws=X.utils.json_to_sheet(rows(a));ws['!cols']=[30,40,16,12,12,24,11,7,18,18].map(w=>({wch:w}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Itens');save('guarda-tudo_'+stamp()+'.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})]))}
+ if(kind==='xlsx'){toast('Gerando planilha…');const X=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const ws=X.utils.json_to_sheet(rows(a));ws['!cols']=[14,14,14,20,16,24,16,30,40,16,12,12,24,11,7,18,18].map(w=>({wch:w}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Itens');save('guarda-tudo_'+stamp()+'.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})]))}
  if(kind==='json'){toast('Montando backup com fotos…');const out={app:'Guarda Tudo',versao:1,exportado:new Date().toISOString(),itens:[]};for(const x of a){const fotos=[];for(const p of x.photos){try{fotos.push({id:p,dados:await blob2url(await getBlob(p))})}catch(e){}}out.itens.push({...x,fotos})}save('guarda-tudo_backup_'+stamp()+'.json',new Blob([JSON.stringify(out)]))}
  if(kind==='pdf'){toast('Gerando PDF com fotos…');const J=(await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf')).jsPDF;const d=new J({unit:'mm',format:'a4'});const W=210,M=14;let y=M;
   d.setFont('helvetica','bold');d.setFontSize(20);d.text('Guarda Tudo',M,y+6);d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);d.text(a.length+' itens · gerado em '+new Date().toLocaleString('pt-BR'),M,y+12);y+=22;
   for(const x of a){const notes=x.notes?d.splitTextToSize(x.notes,W-2*M):[];if(y+30>285){d.addPage();y=M}
    d.setDrawColor(220);d.line(M,y,W-M,y);y+=7;d.setTextColor(16);d.setFont('helvetica','bold');d.setFontSize(13);
    const tl=d.splitTextToSize((x.done?'[x] ':'[  ] ')+x.title,W-2*M);d.text(tl,M,y);y+=6*tl.length;
-   d.setFont('helvetica','normal');d.setFontSize(9.5);d.setTextColor(90);const meta=d.splitTextToSize([x.list&&'Lista: '+x.list,'Prioridade: '+PRI[x.priority].n,x.due&&'Data: '+fmtD(x.due),x.tags.length&&'Etiquetas: '+x.tags.join(', ')].filter(Boolean).join('   ·   '),W-2*M);d.text(meta,M,y);y+=5*meta.length;
+   d.setFont('helvetica','normal');d.setFontSize(9.5);d.setTextColor(90);const idt=[pats(x).length&&'Patrimônio: '+pats(x).join(' / '),x.serie&&'Nº série: '+x.serie,x.tipo&&'Tipo: '+x.tipo,x.modelo&&'Modelo: '+x.modelo,x.setor&&'Setor: '+x.setor].filter(Boolean);if(idt.length){d.setFont('helvetica','bold');d.setFontSize(10);d.setTextColor(30);const il=d.splitTextToSize(idt.join('   ·   '),W-2*M);d.text(il,M,y);y+=5*il.length;d.setFont('helvetica','normal');d.setFontSize(9.5);d.setTextColor(90)}
+   const meta=d.splitTextToSize([x.list&&'Lista: '+x.list,'Prioridade: '+PRI[x.priority].n,x.due&&'Data: '+fmtD(x.due),x.tags.length&&'Etiquetas: '+x.tags.join(', ')].filter(Boolean).join('   ·   '),W-2*M);d.text(meta,M,y);y+=5*meta.length;
    d.setTextColor(30);d.setFontSize(10.5);for(const l of notes){if(y>285){d.addPage();y=M}d.text(l,M,y);y+=5}
    if(x.photos.length){const s=(W-2*M-9)/4;if(y+s>287){d.addPage();y=M}let px=M;
     for(const p of x.photos){try{const src=await blob2url(await getBlob(p)),im=await loadImg(src),r=im.naturalWidth/im.naturalHeight;let w=s,h=s;if(r>1)h=s/r;else w=s*r;d.addImage(src,'JPEG',px+(s-w)/2,y+(s-h)/2,w,h,undefined,'MEDIUM')}catch(e){}px+=s+3}y+=s+4}
@@ -96,7 +104,7 @@ async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum ite
   save('guarda-tudo_'+stamp()+'.pdf',d.output('blob'))}}
 async function importJSON(f){try{const o=JSON.parse(await f.text());if(!o.itens)throw 0;let n=0;toast('Importando…');
  for(const r of o.itens){const ph=[];for(const p of(r.fotos||[]).slice(0,4)){try{ph.push(await savePhoto(await (await fetch(p.dados)).blob()))}catch(e){}}
-  const it={id:r.id&&/^[a-z0-9_-]{4,40}$/i.test(r.id)?r.id:uid(),title:r.title||'Sem título',notes:r.notes||'',list:r.list||'',due:r.due||'',priority:Math.min(3,Math.max(0,r.priority|0)),tags:r.tags||[],done:!!r.done,created:r.created||Date.now(),updated:Date.now(),photos:ph};
+  const it={id:r.id&&/^[a-z0-9_-]{4,40}$/i.test(r.id)?r.id:uid(),title:r.title||'Sem título',notes:r.notes||'',list:r.list||'',due:r.due||'',priority:Math.min(3,Math.max(0,r.priority|0)),tags:r.tags||[],patrimonio:(r.patrimonio||[]).slice(0,3),serie:r.serie||'',tipo:r.tipo||'',modelo:r.modelo||'',setor:r.setor||'',done:!!r.done,created:r.created||Date.now(),updated:Date.now(),photos:ph};
   await saveItem(it);items=items.filter(x=>x.id!==it.id);items.push(it);n++}
  render();toast(n+' itens importados')}catch(e){toast('Arquivo inválido — use um JSON exportado pelo Guarda Tudo')}}
 
@@ -104,6 +112,7 @@ async function importJSON(f){try{const o=JSON.parse(await f.text());if(!o.itens)
 $('#fab').onclick=()=>openEd();
 $('#q').oninput=render;$('#sort').onchange=render;
 $('#stChips').onclick=e=>{const b=e.target.closest('[data-st]');if(b){st=b.dataset.st;render()}};
+$('#setChips').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sst=b.dataset.s;render()}};
 $('#listChips').onclick=e=>{const b=e.target.closest('[data-l]');if(b){lst=b.dataset.l;render()}};
 $('#list').onclick=async e=>{const r=e.target.closest('.it');if(!r)return;const it=items.find(x=>x.id===r.dataset.id);if(!it)return;
  if(e.target.closest('[data-ck]')){it.done=!it.done;it.updated=Date.now();render();try{await saveItem(it);if(it.done)toast('Concluído ✓')}catch(err){toast('Erro ao salvar')}}else if(e.target.closest('[data-op]'))openEd(it)};
