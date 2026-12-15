@@ -117,13 +117,13 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
 .crh{padding:12px 16px;display:grid;font-size:13px;color:#c9d1d9}.crh b{font-size:17px;color:#fff}
 .crbox{position:relative;flex:1;overflow:hidden;touch-action:none;background:#000;min-height:240px}
 .crbox canvas{position:absolute;left:0;top:0;transform-origin:0 0;user-select:none}
-.crfr{position:absolute;border:3px solid var(--yel);border-radius:6px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);pointer-events:none}
+.crfr{position:absolute;border:3px solid var(--yel);border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.62);pointer-events:none}
 .crc{padding:10px 16px 16px;display:grid;gap:8px}
 .crc input[type=range]{padding:0;border:0;min-height:36px;background:none}
 .crb{display:flex;gap:6px;flex-wrap:wrap}.crb button{flex:1 1 70px;background:#1b222b;color:#fff;border-color:#2b3540;font-size:14px}
 .crb button[aria-pressed=true]{background:var(--yel);color:#101418;border-color:var(--yel)}
 .crop .act button{background:#1b222b;color:#fff;border-color:#2b3540}.crop .act .pr{background:var(--p1);border-color:var(--p1)}
-.etq{height:40px;width:auto;max-width:140px;border-radius:4px;border:1px solid var(--line);margin-top:4px;display:block}
+.etq{height:40px;width:auto;max-width:140px;border-radius:6px;border:1px solid var(--line);margin-top:4px;display:block}
 #lb{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:center;justify-content:center}
 #lb img{max-width:100%;max-height:100%;object-fit:contain}
 #lb button{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.15);color:#fff;border:0}
@@ -201,7 +201,7 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
     <div class="crc">
       <input type="range" id="crZoom" min="1" max="6" step="0.01" value="1" aria-label="Zoom">
       <div class="crb" id="crAsp">
-        <button type="button" data-a="2">Etiqueta 2:1</button><button type="button" data-a="3">Longa 3:1</button><button type="button" data-a="1.5">3:2</button><button type="button" data-a="1">Quadrada</button>
+        <button type="button" data-a="2.8">Etiqueta FTL</button><button type="button" data-a="2">2:1</button><button type="button" data-a="1.5">3:2</button><button type="button" data-a="1">Quadrada</button>
       </div>
       <div class="act" style="margin-top:6px"><button type="button" id="crRot">⟳ Girar</button><button type="button" id="crNo">Cancelar</button><button type="button" class="pr" id="crOk">Recortar e salvar</button></div>
     </div>

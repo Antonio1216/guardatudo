@@ -113,7 +113,7 @@ async function importJSON(f){try{const o=JSON.parse(await f.text());if(!o.itens)
 /* ---------- foto da etiqueta (recorte no formato da etiqueta) ---------- */
 function renderEtq(){const b=$('#etqBox');b.innerHTML=etq?`<img alt="Etiqueta de patrimônio" src="${fotoUrl(esc(etq),1)}" data-full="${esc(etq)}"><button type="button" class="x" id="etqRm" aria-label="Remover foto da etiqueta">✕</button>`:'Nenhuma foto da etiqueta';
  $('#etqCam').textContent=etq?'📷 Refazer foto':'📷 Fotografar etiqueta'}
-const C={cv:null,W:0,H:0,s:1,min:1,tx:0,ty:0,asp:2,fw:0,fh:0,fx:0,fy:0,pts:new Map(),pinch:null};
+const C={cv:null,W:0,H:0,s:1,min:1,tx:0,ty:0,asp:2.8,fw:0,fh:0,fx:0,fy:0,pts:new Map(),pinch:null};
 async function openCrop(file){toast('Abrindo foto…');const u=URL.createObjectURL(file);try{const i=await loadImg(u);const k=Math.min(1,4096/Math.max(i.naturalWidth,i.naturalHeight));const c=$('#crCv');c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(i,0,0,c.width,c.height);C.cv=c}catch(e){return toast('Não foi possível abrir a imagem')}finally{URL.revokeObjectURL(u)}
  $('#crOv').classList.remove('hide');setAsp(C.asp)}
 function layout(){const bx=$('#crBox'),bw=bx.clientWidth,bh=bx.clientHeight;C.W=C.cv.width;C.H=C.cv.height;C.fw=Math.min(bw*.92,bh*.8*C.asp);C.fh=C.fw/C.asp;C.fx=(bw-C.fw)/2;C.fy=(bh-C.fh)/2;
