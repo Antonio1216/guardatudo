@@ -14,16 +14,30 @@ function ask(t,p){return new Promise(r=>{$('#cfT').textContent=t;$('#cfP').textC
 
 /* ---------- API do servidor local ---------- */
 async function api(url,opt){const r=await fetch(url,opt);if(!r.ok)throw new Error((await r.json().catch(()=>({}))).erro||r.status);return r.json()}
-const saveItem=it=>api('/api/itens/'+it.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(it)});
-const delItem=id=>api('/api/itens/'+id,{method:'DELETE'});
-const delFoto=id=>api('/api/fotos/'+id,{method:'DELETE'}).catch(()=>{});
-const fotoUrl=(id,t)=>'/fotos/'+id+(t?'_t':'')+'.jpg';
+/* No APK (Android) tudo fica dentro do app; no Termux, no servidor local */
+const NATIVE=!!(window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform());
+const FS=NATIVE?Capacitor.Plugins.Filesystem:null,SH=NATIVE?Capacitor.Plugins.Share:null;
+let fsBase='',mem={},memT=null;
+const b64=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.readAsDataURL(b)});
+async function storeInit(){if(!NATIVE)return;try{await FS.mkdir({path:'fotos',directory:'DATA',recursive:true})}catch(e){}
+ fsBase=(await FS.getUri({path:'fotos',directory:'DATA'})).uri;
+ try{mem=JSON.parse((await FS.readFile({path:'itens.json',directory:'DATA',encoding:'utf8'})).data)||{}}catch(e){mem={}}}
+async function memWrite(){await FS.writeFile({path:'itens.tmp',directory:'DATA',encoding:'utf8',data:JSON.stringify(mem)});try{await FS.deleteFile({path:'itens.json',directory:'DATA'})}catch(e){}await FS.rename({from:'itens.tmp',to:'itens.json',directory:'DATA'})}
+const allF=x=>[...(x.photos||[]),x.etiqueta].filter(Boolean);
+async function loadItems(){return NATIVE?Object.values(mem):api('/api/itens')}
+async function saveItem(it){if(!NATIVE)return api('/api/itens/'+it.id,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(it)});
+ const a=mem[it.id];if(a)for(const f of allF(a))if(!allF(it).includes(f))delFoto(f);mem[it.id]=JSON.parse(JSON.stringify(it));await memWrite();return it}
+async function delItem(id){if(!NATIVE)return api('/api/itens/'+id,{method:'DELETE'});const a=mem[id];if(a){allF(a).forEach(delFoto);delete mem[id];await memWrite()}}
+async function putFoto(id,blob,t){const n=id+(t?'_t':'')+'.jpg';if(!NATIVE)return api('/api/fotos/'+id+(t?'?t=1':''),{method:'PUT',body:blob});
+ await FS.writeFile({path:'fotos/'+n,directory:'DATA',data:await b64(blob),recursive:true})}
+function delFoto(id){if(!NATIVE)return api('/api/fotos/'+id,{method:'DELETE'}).catch(()=>{});for(const n of[id+'.jpg',id+'_t.jpg'])FS.deleteFile({path:'fotos/'+n,directory:'DATA'}).catch(()=>{})}
+const fotoUrl=(id,t)=>NATIVE?Capacitor.convertFileSrc(fsBase+'/'+id+(t?'_t':'')+'.jpg'):'/fotos/'+id+(t?'_t':'')+'.jpg';
 
 /* ---------- fotos (comprime no aparelho, mantendo alta qualidade) ---------- */
 function loadImg(src){return new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('img'));i.src=src})}
 async function resize(blob,max,q){const u=URL.createObjectURL(blob);try{const i=await loadImg(u);let w=i.naturalWidth,h=i.naturalHeight;const k=Math.min(1,max/Math.max(w,h));w=Math.round(w*k);h=Math.round(h*k);const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(i,0,0,w,h);return await new Promise(r=>c.toBlob(r,'image/jpeg',q))}finally{URL.revokeObjectURL(u)}}
 async function savePhoto(file){const full=await resize(file,2560,.92),th=await resize(full,360,.8),id=uid();
- await api('/api/fotos/'+id,{method:'PUT',body:full});await api('/api/fotos/'+id+'?t=1',{method:'PUT',body:th});return id}
+ await putFoto(id,full);await putFoto(id,th,1);return id}
 const blob2url=b=>new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});
 
 /* ---------- lista ---------- */
@@ -78,16 +92,16 @@ function showBackup(b){const quando=b.ultimo?new Date(b.ultimo).toLocaleString('
  else if(b.ultimo){cls='on';t+='Google Drive ✓ '+quando}
  else{cls='busy';t+=b.msg}
  $('#sync').className=cls;$('#syncTxt').textContent=t;$('#mnSync').textContent=b.ativo?'O backup também roda sozinho 1 min após cada alteração':'Instale o rclone no Termux para ativar (veja o LEIAME)'}
-async function checkBackup(){try{showBackup(await api('/api/backup'))}catch(e){$('#sync').className='err';$('#syncTxt').textContent='Sem conexão com o servidor local — abra o Termux e rode: node server.js'}}
-async function backupNow(){toast('Enviando para o Google Drive…');$('#sync').className='busy';try{const b=await api('/api/backup',{method:'POST'});showBackup(b);toast(!b.ativo?'rclone não está instalado':b.ok?'Backup concluído ✓':'Backup falhou')}catch(e){toast('Sem conexão com o servidor')}}
+async function checkBackup(){if(NATIVE){$('#sync').className='on';$('#syncTxt').textContent='Salvo no celular · backup: ⋯ Exportar → Backup completo';$('#mnSync').textContent='Gera o backup com fotos e abre o compartilhar (escolha o Google Drive)';return}try{showBackup(await api('/api/backup'))}catch(e){$('#sync').className='err';$('#syncTxt').textContent='Sem conexão com o servidor local — abra o Termux e rode: node server.js'}}
+async function backupNow(){if(NATIVE){$('#mnOv').classList.add('hide');return exportAs('json',true)}toast('Enviando para o Google Drive…');$('#sync').className='busy';try{const b=await api('/api/backup',{method:'POST'});showBackup(b);toast(!b.ativo?'rclone não está instalado':b.ok?'Backup concluído ✓':'Backup falhou')}catch(e){toast('Sem conexão com o servidor')}}
 
 /* ---------- exportação ---------- */
 function loadLib(src,g){return window[g]?Promise.resolve(window[g]):new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=()=>ok(window[g]);s.onerror=()=>no(new Error('sem internet'));document.head.appendChild(s)})}
 const rows=a=>a.map(x=>({'Patrimônio 1':pats(x)[0]||'','Patrimônio 2':pats(x)[1]||'','Patrimônio 3':pats(x)[2]||'','Nº de série':x.serie||'',Tipo:x.tipo||'',Marca:x.marca||'','Modelo/nome':x.modelo||'',Setor:x.setor||'','Foto etiqueta':x.etiqueta?'Sim':'Não',Título:x.title,Descrição:x.notes,Lista:x.list,Prioridade:PRI[x.priority].n,Data:fmtD(x.due),Etiquetas:x.tags.join(', '),Concluído:x.done?'Sim':'Não',Fotos:x.photos.length,Criado:new Date(x.created).toLocaleString('pt-BR'),Atualizado:new Date(x.updated).toLocaleString('pt-BR')}));
 const stamp=()=>today()+'_'+new Date().toTimeString().slice(0,5).replace(':','h');
-function save(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Arquivo salvo em Downloads: '+name)}
+async function save(name,data){if(NATIVE){const b=data instanceof Blob?data:new Blob([data]);toast('Preparando arquivo…');try{const r=await FS.writeFile({path:name,directory:'CACHE',data:await b64(b)});await SH.share({title:name,files:[r.uri],dialogTitle:'Salvar ou enviar '+name})}catch(e){if(!/cancel/i.test(e.message||''))toast('Não foi possível compartilhar: '+(e.message||e))}return}const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Arquivo salvo em Downloads: '+name)}
 const getBlob=async id=>(await fetch(fotoUrl(id))).blob();
-async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum item para exportar');return}
+async function exportAs(kind,all){const a=all?[...items]:filtered();if(!a.length){toast('Nenhum item para exportar');return}
  if(kind==='csv'){const r=rows(a),h=Object.keys(r[0]);const c=v=>'"'+String(v).replace(/"/g,'""')+'"';save('descarte_'+stamp()+'.csv','﻿'+[h.map(c).join(';'),...r.map(o=>h.map(k=>c(o[k])).join(';'))].join('\r\n'))}
  if(kind==='xlsx'){toast('Gerando planilha…');const X=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const ws=X.utils.json_to_sheet(rows(a));ws['!cols']=[14,14,14,20,16,14,24,16,12,30,40,16,12,12,24,11,7,18,18].map(w=>({wch:w}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Itens');save('descarte_'+stamp()+'.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})]))}
  if(kind==='json'){toast('Montando backup com fotos…');const out={app:'Descarte',versao:1,exportado:new Date().toISOString(),itens:[]};for(const x of a){const fotos=[];for(const p of x.photos){try{fotos.push({id:p,dados:await blob2url(await getBlob(p))})}catch(e){}}let etqDados='';if(x.etiqueta){try{etqDados=await blob2url(await getBlob(x.etiqueta))}catch(e){}}out.itens.push({...x,fotos,etqDados})}save('descarte_backup_'+stamp()+'.json',new Blob([JSON.stringify(out)]))}
@@ -106,7 +120,7 @@ async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum ite
   save('descarte_'+stamp()+'.pdf',d.output('blob'))}}
 async function importJSON(f){try{const o=JSON.parse(await f.text());if(!o.itens)throw 0;let n=0;toast('Importando…');
  for(const r of o.itens){const ph=[];for(const p of(r.fotos||[]).slice(0,4)){try{ph.push(await savePhoto(await (await fetch(p.dados)).blob()))}catch(e){}}
-  let etI='';if(r.etqDados){try{const b=await (await fetch(r.etqDados)).blob();etI=uid();await api('/api/fotos/'+etI,{method:'PUT',body:b});await api('/api/fotos/'+etI+'?t=1',{method:'PUT',body:await resize(b,600,.85)})}catch(e){etI=''}}
+  let etI='';if(r.etqDados){try{const b=await (await fetch(r.etqDados)).blob();etI=uid();await putFoto(etI,b);await putFoto(etI,await resize(b,600,.85),1)}catch(e){etI=''}}
   const it={id:r.id&&/^[a-z0-9_-]{4,40}$/i.test(r.id)?r.id:uid(),title:r.title||'Sem título',notes:r.notes||'',list:r.list||'',due:r.due||'',priority:Math.min(3,Math.max(0,r.priority|0)),tags:r.tags||[],patrimonio:(r.patrimonio||[]).slice(0,3),serie:r.serie||'',tipo:r.tipo||'',marca:r.marca||'',modelo:r.modelo||'',setor:r.setor||'',etiqueta:etI,done:!!r.done,created:r.created||Date.now(),updated:Date.now(),photos:ph};
   await saveItem(it);items=items.filter(x=>x.id!==it.id);items.push(it);n++}
  render();toast(n+' itens importados')}catch(e){toast('Arquivo inválido — use um JSON exportado pelo Descarte')}}
@@ -127,7 +141,7 @@ function rotate(){const o=C.cv,c=document.createElement('canvas');c.width=o.heig
 async function doCrop(){const sx=(C.fx-C.tx)/C.s,sy=(C.fy-C.ty)/C.s,sw=C.fw/C.s,sh=C.fh/C.s;const ow=Math.round(Math.min(Math.max(sw,800),2400)),oh=Math.round(ow/C.asp);
  const c=document.createElement('canvas');c.width=ow;c.height=oh;const x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(C.cv,sx,sy,sw,sh,0,0,ow,oh);
  const full=await new Promise(r=>c.toBlob(r,'image/jpeg',.95));$('#crOv').classList.add('hide');toast('Salvando etiqueta…');
- try{const id=uid();await api('/api/fotos/'+id,{method:'PUT',body:full});await api('/api/fotos/'+id+'?t=1',{method:'PUT',body:await resize(full,600,.85)});if(etq&&etq!==cur?.etiqueta)delFoto(etq);etq=id;renderEtq();toast('Etiqueta salva em alta resolução ('+ow+'×'+oh+')')}catch(e){toast('Erro ao salvar a etiqueta')}}
+ try{const id=uid();await putFoto(id,full);await putFoto(id,await resize(full,600,.85),1);if(etq&&etq!==cur?.etiqueta)delFoto(etq);etq=id;renderEtq();toast('Etiqueta salva em alta resolução ('+ow+'×'+oh+')')}catch(e){toast('Erro ao salvar a etiqueta')}}
 {const bx=$('#crBox');
  bx.addEventListener('pointerdown',e=>{bx.setPointerCapture(e.pointerId);C.pts.set(e.pointerId,{x:e.clientX,y:e.clientY});if(C.pts.size===2){const[a,b]=[...C.pts.values()];C.pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:C.s}}});
  bx.addEventListener('pointermove',e=>{const p=C.pts.get(e.pointerId);if(!p)return;const r=bx.getBoundingClientRect();
@@ -242,8 +256,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#crOv').clas
 
 /* ---------- início ---------- */
 (async()=>{
- try{items=(await api('/api/itens')).map(x=>({tags:[],photos:[],notes:'',list:'',due:'',priority:0,...x}))}
- catch(e){$('#list').innerHTML='<div class="empty"><b>Servidor desligado</b>Abra o Termux e rode: <code>cd guardatudo && node server.js</code></div>'}
+ try{await storeInit();items=(await loadItems()).map(x=>({tags:[],photos:[],notes:'',list:'',due:'',priority:0,...x}))}
+ catch(e){if(NATIVE){$('#list').innerHTML='<div class="empty"><b>Erro ao abrir os dados</b>'+esc(e.message||e)+'</div>'}else $('#list').innerHTML='<div class="empty"><b>Servidor desligado</b>Abra o Termux e rode: <code>cd guardatudo && node server.js</code></div>'}
  render();checkBackup();setInterval(checkBackup,20000);
 })();
 }

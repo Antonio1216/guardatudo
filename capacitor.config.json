@@ -1,0 +1,6 @@
+{
+  "appId": "br.com.antonio1216.descarte",
+  "appName": "Descarte",
+  "webDir": "public",
+  "android": { "allowMixedContent": false }
+}
