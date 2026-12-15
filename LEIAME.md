@@ -1,4 +1,4 @@
-# Guarda Tudo
+# Descarte
 
 App de itens com até 4 fotos cada, rodando num servidor local no seu celular (Termux).
 Dados e fotos ficam no celular; backup automático no Google Drive via rclone.

@@ -1,4 +1,4 @@
-// Guarda Tudo — interface (conversa com o servidor local em server.js)
+// Descarte — interface (conversa com o servidor local em server.js)
 {
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -87,11 +87,11 @@ const stamp=()=>today()+'_'+new Date().toTimeString().slice(0,5).replace(':','h'
 function save(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),60000);toast('Arquivo salvo em Downloads: '+name)}
 const getBlob=async id=>(await fetch(fotoUrl(id))).blob();
 async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum item para exportar');return}
- if(kind==='csv'){const r=rows(a),h=Object.keys(r[0]);const c=v=>'"'+String(v).replace(/"/g,'""')+'"';save('guarda-tudo_'+stamp()+'.csv','﻿'+[h.map(c).join(';'),...r.map(o=>h.map(k=>c(o[k])).join(';'))].join('\r\n'))}
- if(kind==='xlsx'){toast('Gerando planilha…');const X=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const ws=X.utils.json_to_sheet(rows(a));ws['!cols']=[14,14,14,20,16,24,16,30,40,16,12,12,24,11,7,18,18].map(w=>({wch:w}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Itens');save('guarda-tudo_'+stamp()+'.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})]))}
- if(kind==='json'){toast('Montando backup com fotos…');const out={app:'Guarda Tudo',versao:1,exportado:new Date().toISOString(),itens:[]};for(const x of a){const fotos=[];for(const p of x.photos){try{fotos.push({id:p,dados:await blob2url(await getBlob(p))})}catch(e){}}out.itens.push({...x,fotos})}save('guarda-tudo_backup_'+stamp()+'.json',new Blob([JSON.stringify(out)]))}
+ if(kind==='csv'){const r=rows(a),h=Object.keys(r[0]);const c=v=>'"'+String(v).replace(/"/g,'""')+'"';save('descarte_'+stamp()+'.csv','﻿'+[h.map(c).join(';'),...r.map(o=>h.map(k=>c(o[k])).join(';'))].join('\r\n'))}
+ if(kind==='xlsx'){toast('Gerando planilha…');const X=await loadLib('https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js','XLSX');const ws=X.utils.json_to_sheet(rows(a));ws['!cols']=[14,14,14,20,16,24,16,30,40,16,12,12,24,11,7,18,18].map(w=>({wch:w}));const wb=X.utils.book_new();X.utils.book_append_sheet(wb,ws,'Itens');save('descarte_'+stamp()+'.xlsx',new Blob([X.write(wb,{type:'array',bookType:'xlsx'})]))}
+ if(kind==='json'){toast('Montando backup com fotos…');const out={app:'Descarte',versao:1,exportado:new Date().toISOString(),itens:[]};for(const x of a){const fotos=[];for(const p of x.photos){try{fotos.push({id:p,dados:await blob2url(await getBlob(p))})}catch(e){}}out.itens.push({...x,fotos})}save('descarte_backup_'+stamp()+'.json',new Blob([JSON.stringify(out)]))}
  if(kind==='pdf'){toast('Gerando PDF com fotos…');const J=(await loadLib('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js','jspdf')).jsPDF;const d=new J({unit:'mm',format:'a4'});const W=210,M=14;let y=M;
-  d.setFont('helvetica','bold');d.setFontSize(20);d.text('Guarda Tudo',M,y+6);d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);d.text(a.length+' itens · gerado em '+new Date().toLocaleString('pt-BR'),M,y+12);y+=22;
+  d.setFont('helvetica','bold');d.setFontSize(20);d.text('Descarte',M,y+6);d.setFont('helvetica','normal');d.setFontSize(10);d.setTextColor(90);d.text(a.length+' itens · gerado em '+new Date().toLocaleString('pt-BR'),M,y+12);y+=22;
   for(const x of a){const notes=x.notes?d.splitTextToSize(x.notes,W-2*M):[];if(y+30>285){d.addPage();y=M}
    d.setDrawColor(220);d.line(M,y,W-M,y);y+=7;d.setTextColor(16);d.setFont('helvetica','bold');d.setFontSize(13);
    const tl=d.splitTextToSize((x.done?'[x] ':'[  ] ')+x.title,W-2*M);d.text(tl,M,y);y+=6*tl.length;
@@ -101,12 +101,12 @@ async function exportAs(kind){const a=filtered();if(!a.length){toast('Nenhum ite
    if(x.photos.length){const s=(W-2*M-9)/4;if(y+s>287){d.addPage();y=M}let px=M;
     for(const p of x.photos){try{const src=await blob2url(await getBlob(p)),im=await loadImg(src),r=im.naturalWidth/im.naturalHeight;let w=s,h=s;if(r>1)h=s/r;else w=s*r;d.addImage(src,'JPEG',px+(s-w)/2,y+(s-h)/2,w,h,undefined,'MEDIUM')}catch(e){}px+=s+3}y+=s+4}
    y+=3}
-  save('guarda-tudo_'+stamp()+'.pdf',d.output('blob'))}}
+  save('descarte_'+stamp()+'.pdf',d.output('blob'))}}
 async function importJSON(f){try{const o=JSON.parse(await f.text());if(!o.itens)throw 0;let n=0;toast('Importando…');
  for(const r of o.itens){const ph=[];for(const p of(r.fotos||[]).slice(0,4)){try{ph.push(await savePhoto(await (await fetch(p.dados)).blob()))}catch(e){}}
   const it={id:r.id&&/^[a-z0-9_-]{4,40}$/i.test(r.id)?r.id:uid(),title:r.title||'Sem título',notes:r.notes||'',list:r.list||'',due:r.due||'',priority:Math.min(3,Math.max(0,r.priority|0)),tags:r.tags||[],patrimonio:(r.patrimonio||[]).slice(0,3),serie:r.serie||'',tipo:r.tipo||'',modelo:r.modelo||'',setor:r.setor||'',done:!!r.done,created:r.created||Date.now(),updated:Date.now(),photos:ph};
   await saveItem(it);items=items.filter(x=>x.id!==it.id);items.push(it);n++}
- render();toast(n+' itens importados')}catch(e){toast('Arquivo inválido — use um JSON exportado pelo Guarda Tudo')}}
+ render();toast(n+' itens importados')}catch(e){toast('Arquivo inválido — use um JSON exportado pelo Descarte')}}
 
 /* ---------- eventos ---------- */
 $('#fab').onclick=()=>openEd();

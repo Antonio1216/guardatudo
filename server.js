@@ -1,4 +1,4 @@
-// Guarda Tudo — servidor local para rodar no celular (Termux)
+// Descarte — servidor local para rodar no celular (Termux)
 // Sem dependências: só precisa do Node.js.  Iniciar:  node server.js
 const http = require('http');
 const fs = require('fs');
@@ -118,7 +118,7 @@ http.createServer((req, res) => {
     res.writeHead(405); res.end();
   } catch (e) { json(res, 500, { erro: e.message }); }
 }).listen(PORT, HOST, () => {
-  console.log('\n  Guarda Tudo rodando!  Abra no navegador:  http://localhost:' + PORT);
+  console.log('\n  Descarte rodando!  Abra no navegador:  http://localhost:' + PORT);
   console.log('  Dados em: ' + DATA);
   console.log('  Backup Google: ' + REMOTE + (backup.ativo ? '' : '  (instale e configure o rclone para ativar)') + '\n');
 });
