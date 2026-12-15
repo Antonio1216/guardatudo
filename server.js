@@ -85,11 +85,13 @@ http.createServer((req, res) => {
         const antes = itens[id];
         it.id = id;
         it.photos = (it.photos || []).filter(idOk).slice(0, 4);
-        if (antes) for (const f of antes.photos || []) if (!it.photos.includes(f)) apagarFoto(f);
+        it.etiqueta = idOk(it.etiqueta || '') ? it.etiqueta : '';
+        const todas = x => [...(x.photos || []), x.etiqueta].filter(Boolean);
+        if (antes) for (const f of todas(antes)) if (!todas(it).includes(f)) apagarFoto(f);
         itens[id] = it; gravar(); json(res, 200, it);
       });
       if (req.method === 'DELETE') {
-        const it = itens[id]; if (it) { (it.photos || []).forEach(apagarFoto); delete itens[id]; gravar(); }
+        const it = itens[id]; if (it) { [...(it.photos || []), it.etiqueta].filter(Boolean).forEach(apagarFoto); delete itens[id]; gravar(); }
         return json(res, 200, { ok: true });
       }
     }
