@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guarda Tudo</title>
+<meta name="theme-color" content="#2f7de1">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icone.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#eef1f4);--soft:light-dark(#5b6670,#9aa6b2);--line:light-dark(#e4e8ec,#26303a);--card:light-dark(#f6f8fa,#171e25);--yel:#ffd84a;--p3:#e5383b;--p2:#f28c28;--p1:#2f7de1;--p0:#9aa6b2;--ok:#1b9e5a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 14px;font-weight:700}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--p1);outline-offset:2px}
+input,select,textarea{font-size:16px;width:100%;border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;min-height:44px}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{max-width:820px;margin:0 auto;padding:18px 16px 8px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}
+h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
+.count{background:var(--yel);color:#101418;border-radius:14px;padding:8px 14px;text-align:center;font-weight:800;line-height:1.1}
+.count b{display:block;font-size:30px}
+.count span{font-size:13px}
+#sync{grid-column:1/-1;font-size:13px;color:var(--soft);display:flex;gap:8px;align-items:center}
+#sync i{width:9px;height:9px;border-radius:50%;background:var(--p0);flex:none}
+#sync.on i{background:var(--ok)}#sync.busy i{background:var(--p2)}#sync.err i{background:var(--p3)}
+</style>
+<header>
+  <div><h1>Guarda Tudo</h1><div style="color:var(--soft);font-size:15px">Seus itens, fotos e listas — salvos no celular</div></div>
+  <div class="count"><b id="nPend">0</b><span>pendentes</span></div>
+  <div id="sync"><i></i><span id="syncTxt">Salvo no aparelho · verificando backup…</span></div>
+</header>
+
+<style>
+.bar{max-width:820px;margin:0 auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px}
+.bar input{flex:1 1 200px}
+.bar select{flex:0 1 170px;width:auto}
+.chips{max-width:820px;margin:0 auto;padding:4px 16px 8px;display:flex;gap:8px;overflow-x:auto}
+.chip{flex:none;border-radius:999px;min-height:38px;font-weight:600;font-size:14px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+</style>
+<div class="bar">
+  <input id="q" type="search" placeholder="Pesquisar itens, notas, etiquetas…" aria-label="Pesquisar">
+  <select id="sort" aria-label="Ordenar">
+    <option value="upd">Mais recentes</option><option value="due">Por data</option><option value="pri">Por prioridade</option><option value="az">A–Z</option>
+  </select>
+  <button id="menuBtn" aria-label="Exportar e backup">⋯ Exportar</button>
+</div>
+<div class="chips" id="stChips"></div>
+<div class="chips" id="listChips" style="padding-top:0"></div>
+
+<style>
+main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
+.it{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--line)}
+.ck{width:26px;height:26px;margin:9px;border-radius:50%;border:2.5px solid var(--pc,var(--p0));background:none;padding:0;min-height:0}
+.ck[aria-checked=true]{background:var(--pc,var(--p0))}
+.ck[aria-checked=true]::after{content:"✓";color:#fff;font-size:15px;line-height:1}
+.it .t{font-weight:700;font-size:17px;cursor:pointer;background:none;border:0;padding:0;text-align:start;min-height:0;border-radius:4px;width:100%}
+.it.done .t{text-decoration:line-through;color:var(--soft)}
+.meta{font-size:13px;color:var(--soft);display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:2px}
+.meta .late{color:var(--p3);font-weight:700}
+.tag{background:var(--card);border-radius:6px;padding:0 6px}
+.th{display:flex;gap:4px}
+.th img{width:52px;height:52px;object-fit:cover;border-radius:8px;background:var(--card)}
+.empty{text-align:center;padding:48px 16px;color:var(--soft)}
+.empty b{display:block;font-size:20px;color:var(--ink);margin-bottom:6px}
+#fab{position:fixed;right:max(18px,calc(50% - 392px));bottom:22px;height:60px;border-radius:30px;background:var(--p1);color:#fff;border:0;font-size:17px;padding:0 24px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+@media(max-width:480px){.th img{width:44px;height:44px}.th img:nth-child(n+3){display:none}}
+</style>
+<main id="list"></main>
+<button id="fab">+ Novo item</button>
+
+<style>
+.ov{position:fixed;inset:0;background:rgba(10,14,18,.55);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+.sheet{background:var(--bg);width:100%;max-width:640px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:18px 16px 24px}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{margin:0 0 12px;font-size:24px;line-height:1.1}
+.f{display:grid;gap:4px;margin-bottom:12px}
+.f label,.lbl{font-size:13px;font-weight:700;color:var(--soft)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
+.pri{display:flex;gap:6px}
+.pri button{flex:1;padding:0 4px;font-size:14px;border-width:2px}
+.pri button[aria-pressed=true]{color:#fff}
+.ph{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:4px}
+.slot{aspect-ratio:1;border:2px dashed var(--line);border-radius:12px;position:relative;overflow:hidden;display:grid;place-items:center;color:var(--soft);font-size:13px;text-align:center;background:var(--card)}
+.slot img{width:100%;height:100%;object-fit:cover;cursor:zoom-in}
+.slot .x{position:absolute;top:4px;right:4px;width:30px;height:30px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;border:0;font-size:15px}
+.phb{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.phb button{flex:1 1 130px}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.act .pr{background:var(--p1);color:#fff;border-color:var(--p1);flex:1 1 160px}
+.act .dg{color:var(--p3)}
+.note{font-size:13px;color:var(--soft)}
+.menu{display:grid;gap:8px}
+.menu button{text-align:start;display:grid;padding:10px 14px}
+.menu button small{font-weight:400;color:var(--soft);font-size:13px}
+.menu h3{font-size:15px;margin:10px 0 0}
+#lb{position:fixed;inset:0;background:#000;z-index:20;display:flex;align-items:center;justify-content:center}
+#lb img{max-width:100%;max-height:100%;object-fit:contain}
+#lb button{position:absolute;top:12px;right:12px;background:rgba(255,255,255,.15);color:#fff;border:0}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;z-index:30;max-width:90vw}
+</style>
+
+<div class="ov hide" id="edOv">
+  <form class="sheet" id="ed" autocomplete="off">
+    <h2 id="edH">Novo item</h2>
+    <div class="f"><label for="fTitle">Título</label><input id="fTitle" required maxlength="200"></div>
+    <div class="f"><label for="fNotes">Descrição</label><textarea id="fNotes" rows="3"></textarea></div>
+    <div class="row">
+      <div class="f"><label for="fList">Lista</label><input id="fList" list="dlLists" placeholder="Ex.: Casa, Trabalho"><datalist id="dlLists"></datalist></div>
+      <div class="f"><label for="fDue">Data</label><input id="fDue" type="date"></div>
+    </div>
+    <div class="f"><span class="lbl">Prioridade</span><div class="pri" id="fPri"></div></div>
+    <div class="f"><label for="fTags">Etiquetas (separe por vírgula)</label><input id="fTags" placeholder="urgente, compras"></div>
+    <div class="f"><span class="lbl">Fotos (até 4, alta qualidade)</span>
+      <div class="ph" id="slots"></div>
+      <div class="phb">
+        <button type="button" id="camBtn">📷 Câmera</button>
+        <button type="button" id="galBtn">🖼 Galeria</button>
+      </div>
+      <input type="file" id="camIn" accept="image/*" capture="environment" class="hide">
+      <input type="file" id="galIn" accept="image/*" multiple class="hide">
+    </div>
+    <div class="act">
+      <button type="submit" class="pr">Salvar</button>
+      <button type="button" id="cancelBtn">Cancelar</button>
+      <button type="button" id="delBtn" class="dg">Excluir</button>
+    </div>
+  </form>
+</div>
+
+<div class="ov hide" id="mnOv">
+  <div class="sheet">
+    <h2>Exportar e backup</h2>
+    <div class="menu">
+      <h3>Exportar</h3>
+      <button data-x="pdf">PDF<small>Relatório com todos os itens filtrados e as fotos</small></button>
+      <button data-x="xlsx">Excel (.xlsx)<small>Planilha com todos os campos</small></button>
+      <button data-x="csv">CSV<small>Tabela simples, abre em qualquer planilha</small></button>
+      <button data-x="json">JSON completo<small>Backup com fotos — dá para importar de volta</small></button>
+      <h3>Backup</h3>
+      <button data-x="sync">Fazer backup no Google Drive agora<small id="mnSync">O backup também roda sozinho após cada alteração</small></button>
+      <button data-x="import">Importar JSON<small>Restaura um backup .json exportado daqui</small></button>
+      <button data-x="close">Fechar</button>
+    </div>
+    <input type="file" id="impIn" accept=".json,application/json" class="hide">
+  </div>
+</div>
+
+<div class="ov hide" id="cfOv"><div class="sheet"><h2 id="cfT"></h2><p id="cfP" class="note"></p><div class="act"><button class="pr" id="cfY">Confirmar</button><button id="cfN">Cancelar</button></div></div></div>
+<div id="lb" class="hide"><img alt="Foto ampliada"><button id="lbX">Fechar ✕</button></div>
+<div id="toast" class="hide" role="status"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
