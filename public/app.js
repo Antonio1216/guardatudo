@@ -146,11 +146,11 @@ $('#etqBox').onclick=e=>{if(e.target.closest('#etqRm')){if(etq!==cur?.etiqueta)d
 /* ---------- importar de prints/fotos (OCR) ---------- */
 const clean=v=>{v=(v||'').replace(/^[\s:;.|-]+|[\s|]+$/g,'').trim();return /^[—–\-_.~]*$/.test(v)?'':v};
 const fixPat=v=>(clean(v).split(/\s+/)[0]||'').toUpperCase();
-function parseOCR(txt){const out=[];let c=null;
- const lines=txt.split(/\n/).map(l=>l.replace(/[“”"]/g,'').trim()).filter(Boolean);
- for(let l of lines){let m;
+function parseOCR(txt){return parseLines(txt.split(/\n/).map(t=>({t})))}
+function parseLines(L){const out=[];let c=null;
+ for(const ln of L){let l=(ln.t||'').replace(/[“”"]/g,'').trim();if(!l)continue;let m;
   if(/^(remover|adicionar|ir para|in[ií]cio|acessibilidade)/i.test(l))continue;
-  if((m=l.match(/^(\d{1,4})\s*[.)\-]\s*([^:]{2,})$/))&&!/equipamentos da|\(\d+\)\s*$/i.test(m[2])){c={n:+m[1],title:clean(m[2]),marca:'',tipo:'',modelo:'',setor:'',serie:'',pat:['','','']};out.push(c);continue}
+  if((m=l.match(/^(\d{1,4})\s*[.)\-]\s*([^:]{2,})$/))&&!/equipamentos da|\(\d+\)\s*$/i.test(m[2])){c={n:+m[1],title:clean(m[2]),marca:'',tipo:'',modelo:'',setor:'',serie:'',pat:['','',''],y0:ln.y0,y1:ln.y1,fotos:[]};out.push(c);continue}
   if(!c)continue;
   if((m=l.match(/patrim\S*\s*([123])\s*[:;.]?\s*(.*)$/i))){c.pat[+m[1]-1]=fixPat(m[2]);continue}
   if((m=l.match(/patrim\S*\s*[:;]\s*(.*)$/i))){const i=c.pat.findIndex(v=>!v);if(i>=0)c.pat[i]=fixPat(m[1]);continue}
@@ -159,18 +159,43 @@ function parseOCR(txt){const out=[];let c=null;
    if((m=l.match(re))){c[k]=k==='serie'?fixPat(m[1]):clean(m[1]);hit=true}}
  }
  return out}
+// acha fotos dentro do print, na área de cada item (entre o título dele e o próximo)
+function findPhotos(cv,ya,yb,boxes){const W=cv.width,H=cv.height;ya=Math.max(0,Math.round(ya));yb=Math.min(H,Math.round(yb));const h=yb-ya,min=Math.max(48,W*.14),res=[];if(h<min)return res;
+ const px=cv.getContext('2d',{willReadFrequently:true}).getImageData(0,ya,W,h).data,ink=new Uint8Array(W*h);
+ for(let i=0,j=0;j<W*h;i+=4,j++){const r=px[i],g=px[i+1],b=px[i+2];ink[j]=(255-r)+(255-g)+(255-b)>75?1:0}
+ for(const b of boxes){if(!(b.conf>=55&&/[A-Za-zÀ-ú0-9]{3}/.test(b.t)))continue;for(let y=Math.max(ya,b.y0-3);y<Math.min(yb,b.y1+3);y++)ink.fill(0,(y-ya)*W+Math.max(0,b.x0-3),(y-ya)*W+Math.min(W,b.x1+3))}
+ const row=new Float32Array(h);for(let y=0;y<h;y++){let n=0;for(let x=0;x<W;x++)n+=ink[y*W+x];row[y]=n/W}
+ for(let y=0;y<h;){if(row[y]<.06){y++;continue}let e=y;while(e<h&&row[e]>=.06)e++;const bh=e-y;
+  if(bh>=min){const col=new Uint16Array(W);for(let yy=y;yy<e;yy++)for(let x=0;x<W;x++)col[x]+=ink[yy*W+x];
+   for(let x=0;x<W;){if(col[x]<bh*.3){x++;continue}let xe=x;while(xe<W&&col[xe]>=bh*.3)xe++;
+    if(xe-x>=min){let t=y,bt=e;const rw=xe-x,rc=yy=>{let n=0;for(let k=x;k<xe;k++)n+=ink[yy*W+k];return n/rw};while(t<bt&&rc(t)<.3)t++;while(bt>t&&rc(bt-1)<.3)bt--;
+     const ay=ya+t,ah=bt-t;if(ah>=min&&!(ay<=2||ay+ah>=H-2)){// descarta botões/faixas de cor única
+      const q=new Map();let tot=0;for(let yy=t;yy<bt;yy+=2)for(let k=x;k<xe;k+=2){const i=((yy*W)+k)*4,key=(px[i]>>4)<<8|(px[i+1]>>4)<<4|px[i+2]>>4;q.set(key,(q.get(key)||0)+1);tot++}
+      const dom=Math.max(...q.values())/tot;if(!(dom>.45&&rw/ah>1.6)&&dom<.8)res.push({x:x,y:ay,w:rw,h:ah})}}
+    x=xe}}
+  y=e}
+ return res.slice(0,4)}
+async function cropBlob(cv,r){const c=document.createElement('canvas');c.width=r.w;c.height=r.h;c.getContext('2d').drawImage(cv,r.x,r.y,r.w,r.h,0,0,r.w,r.h);return new Promise(ok=>c.toBlob(ok,'image/jpeg',.95))}
+function getLines(d){if(d.lines&&d.lines.length)return d.lines;const o=[];for(const b of d.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])o.push(l);return o}
 function ocrKey(o){return o.n+'|'+o.title.toLowerCase()}
-function ocrMerge(a,b){for(const k of['marca','tipo','modelo','setor','serie'])if(!a[k]&&b[k])a[k]=b[k];b.pat.forEach((v,i)=>{if(!a.pat[i]&&v)a.pat[i]=v})}
+function ocrMerge(a,b){for(const k of['marca','tipo','modelo','setor','serie'])if(!a[k]&&b[k])a[k]=b[k];b.pat.forEach((v,i)=>{if(!a.pat[i]&&v)a.pat[i]=v});if(!a.fotos.length&&b.fotos.length)a.fotos=b.fotos}
 let ocItems=[];
-async function runOCR(files){if(!files.length)return;ocItems=[];const seen=new Map();
+async function runOCR(files){if(!files.length)return;for(const o of ocItems)for(const f of o.fotos||[])URL.revokeObjectURL(f.u);ocItems=[];const seen=new Map();
  $('#ocOv').classList.remove('hide');$('#ocH').textContent='Lendo as imagens…';$('#ocList').innerHTML='';$('#ocOk').classList.add('hide');$('#ocAll').classList.add('hide');
  const bar=$('#ocBar'),msg=$('#ocMsg');bar.style.width='0';
  let T;try{msg.textContent='Baixando o leitor de texto (só na primeira vez, precisa de internet)…';T=await loadLib('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js','Tesseract')}catch(e){msg.textContent='Não consegui baixar o leitor de texto. Verifique a internet e tente de novo.';return}
  let w;try{w=await T.createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')bar.style.width=Math.round(((cur.i+m.progress)/files.length)*100)+'%'}})}catch(e){msg.textContent='Erro ao iniciar o leitor de texto: '+e.message;return}
  const cur={i:0};
  for(;cur.i<files.length;cur.i++){msg.textContent=`Lendo imagem ${cur.i+1} de ${files.length}…`;
-  try{const img=await resize(files[cur.i],2400,.95);const r=await w.recognize(img);
-   for(const o of parseOCR(r.data.text)){const k=ocrKey(o);if(seen.has(k)){ocrMerge(seen.get(k),o);continue}seen.set(k,o);ocItems.push(o)}}catch(e){}
+  try{const f=files[cur.i];const u=URL.createObjectURL(f);const im=await loadImg(u);URL.revokeObjectURL(u);const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));
+   const cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+   const r=await w.recognize(cv,{},{text:true,blocks:true});
+   const L=getLines(r.data).map(l=>({t:l.text||'',conf:l.confidence,x0:l.bbox.x0,y0:l.bbox.y0,x1:l.bbox.x1,y1:l.bbox.y1}));
+   const found=L.length?parseLines(L):parseOCR(r.data.text);
+   msg.textContent=`Procurando fotos na imagem ${cur.i+1}…`;
+   for(let q=0;q<found.length;q++){const o=found[q];if(o.y1==null)continue;const end=q+1<found.length?found[q+1].y0:cv.height;
+    for(const rc of findPhotos(cv,o.y1+2,end-2,L)){const b=await cropBlob(cv,rc);o.fotos.push({b,u:URL.createObjectURL(b)})}}
+   for(const o of found){const k=ocrKey(o);if(seen.has(k)){ocrMerge(seen.get(k),o);continue}seen.set(k,o);ocItems.push(o)}}catch(e){}
   bar.style.width=Math.round(((cur.i+1)/files.length)*100)+'%'}
  await w.terminate();ocItems.sort((a,b)=>a.n-b.n);for(const o of ocItems)o.dup=!!o.pat[0]&&items.some(x=>pats(x).includes(o.pat[0]));
  if(!ocItems.length){$('#ocH').textContent='Nada encontrado';msg.textContent='Não achei equipamentos nas imagens. Use prints nítidos, com os títulos numerados (1. NOTEBOOK) e os campos “Patrimônio 1:”, “Marca:”, “Tipo:”.';return}
@@ -179,7 +204,7 @@ async function runOCR(files){if(!files.length)return;ocItems=[];const seen=new M
  msg.textContent='Confira e corrija se a leitura errou alguma letra (ex.: O e 0).'+(nd?` ${nd} já existe${nd>1?'m':''} no app e ficou desmarcado.`:'');
  const F=(i,k,l,v,w)=>`<label class="${w?'w':''}">${l}<input data-i="${i}" data-k="${k}" value="${esc(v)}"></label>`;
  $('#ocList').innerHTML=ocItems.map((o,i)=>`<div class="oc ${o.dup?'dup':''}"><div class="top"><input type="checkbox" data-c="${i}" ${o.dup?'':'checked'} aria-label="Importar"> <span>${o.n}.</span></div>
- ${o.dup?'<div class="warn">Patrimônio já cadastrado</div>':''}<div class="g">${F(i,'title','Nome',o.title,1)}${F(i,'p0','Patrimônio 1',o.pat[0])}${F(i,'p1','Patrimônio 2',o.pat[1])}${F(i,'p2','Patrimônio 3',o.pat[2])}${F(i,'serie','Nº de série',o.serie)}${F(i,'marca','Marca',o.marca)}${F(i,'tipo','Tipo',o.tipo)}${F(i,'modelo','Modelo/nome',o.modelo)}${F(i,'setor','Setor',o.setor)}</div></div>`).join('');
+ ${o.dup?'<div class="warn">Patrimônio já cadastrado</div>':''}${o.fotos.length?`<div class="th" style="margin-top:6px">${o.fotos.map(f=>`<img src="${f.u}" alt="Foto encontrada">`).join('')}<span class="note" style="align-self:center">📷 ${o.fotos.length} foto${o.fotos.length>1?'s':''}</span></div>`:''}<div class="g">${F(i,'title','Nome',o.title,1)}${F(i,'p0','Patrimônio 1',o.pat[0])}${F(i,'p1','Patrimônio 2',o.pat[1])}${F(i,'p2','Patrimônio 3',o.pat[2])}${F(i,'serie','Nº de série',o.serie)}${F(i,'marca','Marca',o.marca)}${F(i,'tipo','Tipo',o.tipo)}${F(i,'modelo','Modelo/nome',o.modelo)}${F(i,'setor','Setor',o.setor)}</div></div>`).join('');
  $('#ocAll').classList.remove('hide');$('#ocOk').classList.remove('hide')}
 $('#ocList').oninput=e=>{const t=e.target,i=t.dataset.i;if(i==null)return;const o=ocItems[+i],k=t.dataset.k;if(k[0]==='p'&&k.length===2)o.pat[+k[1]]=t.value.trim();else o[k]=t.value.trim()};
 $('#ocTog').onchange=e=>{for(const c of document.querySelectorAll('#ocList [data-c]'))c.checked=e.target.checked};
@@ -187,6 +212,7 @@ $('#ocNo').onclick=()=>$('#ocOv').classList.add('hide');
 $('#ocOk').onclick=async()=>{const sel=[...document.querySelectorAll('#ocList [data-c]')].filter(c=>c.checked).map(c=>ocItems[+c.dataset.c]);if(!sel.length)return toast('Marque pelo menos um');
  $('#ocOk').disabled=true;let n=0;
  for(const o of sel){const now=Date.now();const it={id:uid(),created:now,updated:now,done:false,title:o.title||o.tipo||'Equipamento',notes:'',list:'',due:'',priority:0,tags:[],photos:[],etiqueta:'',patrimonio:o.pat.filter(Boolean),serie:o.serie,tipo:o.tipo,marca:o.marca,modelo:o.modelo,setor:o.setor};
+  for(const f of o.fotos.slice(0,4)){try{it.photos.push(await savePhoto(f.b))}catch(e){}}
   try{await saveItem(it);items.push(it);n++}catch(e){}}
  $('#ocOk').disabled=false;$('#ocOv').classList.add('hide');render();toast(n+' equipamentos importados ✓')};
 $('#ocrIn').onchange=e=>{const f=[...e.target.files];e.target.value='';$('#mnOv').classList.add('hide');runOCR(f)};
