@@ -54,6 +54,7 @@ h1{font-size:34px;line-height:1.05;margin:0;font-weight:800}
     <option value="upd">Mais recentes</option><option value="due">Por data</option><option value="pri">Por status</option><option value="az">A–Z</option>
   </select>
   <button id="menuBtn" aria-label="Exportar e backup">⋯ Exportar</button>
+  <button id="loBtn" class="lob">📋 Montar lista</button>
 </div>
 <div class="chips" id="stChips"></div>
 <div class="chips" id="setChips" style="padding-top:0"></div>
@@ -125,6 +126,13 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
 .crb button[aria-pressed=true]{background:var(--yel);color:#101418;border-color:var(--yel)}
 .crop .act button{background:#1b222b;color:#fff;border-color:#2b3540}.crop .act .pr{background:var(--p1);border-color:var(--p1)}
 .etq{height:40px;width:auto;max-width:140px;border-radius:6px;border:1px solid var(--line);margin-top:4px;display:block}
+.lob{background:var(--ok);color:#fff;border-color:var(--ok)}
+.loi{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin-bottom:8px}
+.loi img{width:48px;height:48px;object-fit:cover;border-radius:8px;background:var(--card)}
+.loi img[style]{visibility:visible!important;content:url("data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==")}
+.loi .n{font-weight:800}.loi .s{font-size:13px;color:var(--soft)}
+.loi button{min-height:40px;padding:0 10px}
+.loempty{text-align:center;color:var(--soft);padding:18px 8px;border:2px dashed var(--line);border-radius:12px;margin-bottom:8px}
 .prog{height:8px;background:var(--card);border-radius:4px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--p1);transition:width .3s}
 .oc{border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
 .oc.dup{opacity:.6}
@@ -183,7 +191,8 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
       <input type="file" id="galIn" accept="image/*" multiple class="hide">
     </div>
     <div class="act">
-      <button type="submit" class="pr">Salvar</button>
+      <button type="submit" class="pr" id="saveBtn">Salvar</button>
+      <button type="button" class="pr hide" id="nextBtn" style="background:var(--ok);border-color:var(--ok)">Adicionar e próximo</button>
       <button type="button" id="cancelBtn">Cancelar</button>
       <button type="button" id="delBtn" class="dg">Excluir</button>
     </div>
@@ -221,6 +230,31 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 120px}
         <button type="button" data-a="2.8">Etiqueta FTL</button><button type="button" data-a="2">2:1</button><button type="button" data-a="1.5">3:2</button><button type="button" data-a="1">Quadrada</button>
       </div>
       <div class="act" style="margin-top:6px"><button type="button" id="crRot">⟳ Girar</button><button type="button" id="crNo">Cancelar</button><button type="button" class="pr" id="crOk">Recortar e salvar</button></div>
+    </div>
+  </div>
+</div>
+<div class="ov hide" id="loOv">
+  <div class="sheet">
+    <h2>📋 Montar lista</h2>
+    <div class="f"><label for="loName">Nome da lista</label><input id="loName" placeholder="Ex.: Recolhimento RH 17/12"></div>
+    <div id="loItems"></div>
+    <div class="act">
+      <button type="button" class="pr" id="loAdd">+ Adicionar equipamento</button>
+      <button type="button" class="pr" id="loSave" style="background:var(--ok);border-color:var(--ok)">Salvar todos</button>
+    </div>
+    <div class="act" style="margin-top:8px"><button type="button" id="loClose">Fechar (continua depois)</button><button type="button" class="dg" id="loDrop">Descartar lista</button></div>
+  </div>
+</div>
+<div class="ov hide" id="lsOv">
+  <div class="sheet">
+    <h2 id="lsH">Lista salva ✓</h2>
+    <p class="note" id="lsP"></p>
+    <div class="menu">
+      <button data-e="pdf">PDF da lista<small>Com fotos e etiquetas</small></button>
+      <button data-e="xlsx">Excel da lista</button>
+      <button data-e="csv">CSV da lista</button>
+      <button data-e="json">Backup da lista (JSON com fotos)<small>Guarde no Google Drive ao compartilhar</small></button>
+      <button data-e="close">Agora não</button>
     </div>
   </div>
 </div>

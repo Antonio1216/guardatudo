@@ -68,21 +68,24 @@ ${x.notes?`<div class="meta" style="margin-top:4px">${esc(x.notes.slice(0,140))}
 <div class="th" data-op>${x.photos.slice(0,3).map(p=>`<img alt="" loading="lazy" src="${fotoUrl(esc(p),1)}">`).join('')}</div></div>`).join('')}
 
 /* ---------- editor ---------- */
-let cur=null,draft=[],etq='';
-function openEd(it){cur=it||null;draft=it?[...it.photos]:[];etq=it?.etiqueta||'';renderEtq();$('#edH').textContent=it?'Editar item':'Novo item';$('#fTitle').value=it?.title||'';$('#fNotes').value=it?.notes||'';$('#fList').value=it?.list||lst||'';$('#fDue').value=it?.due||'';$('#fTags').value=(it?.tags||[]).join(', ');[0,1,2].forEach(i=>$('#fPat'+i).value=(it?.patrimonio||[])[i]||'');$('#fSerie').value=it?.serie||'';$('#fTipo').value=it?.tipo||'';$('#fMarca').value=it?.marca||'';$('#fModelo').value=it?.modelo||'';$('#fSetor').value=it?.setor||(sst||'');setPri(pi(it));$('#delBtn').classList.toggle('hide',!it);renderSlots();$('#edOv').classList.remove('hide');setTimeout(()=>$('#fTitle').focus(),50)}
+let cur=null,draft=[],etq='',loMode=false,loEditIdx=-1;
+function openEd(it,lo){loMode=!!lo;$('#saveBtn').textContent=loMode?(loEditIdx>=0?'Atualizar na lista':'Adicionar à lista'):'Salvar';$('#nextBtn').classList.toggle('hide',!loMode||loEditIdx>=0);cur=it||null;draft=it?[...it.photos]:[];etq=it?.etiqueta||'';renderEtq();$('#edH').textContent=it?'Editar item':'Novo item';$('#fTitle').value=it?.title||'';$('#fNotes').value=it?.notes||'';$('#fList').value=it?.list||lst||'';$('#fDue').value=it?.due||'';$('#fTags').value=(it?.tags||[]).join(', ');[0,1,2].forEach(i=>$('#fPat'+i).value=(it?.patrimonio||[])[i]||'');$('#fSerie').value=it?.serie||'';$('#fTipo').value=it?.tipo||'';$('#fMarca').value=it?.marca||'';$('#fModelo').value=it?.modelo||'';$('#fSetor').value=it?.setor||(sst||'');setPri(pi(it));$('#delBtn').classList.toggle('hide',!it||loMode);renderSlots();$('#edOv').classList.remove('hide');setTimeout(()=>$('#fTitle').focus(),50)}
 function setPri(p){$('#fPri').dataset.v=p;$('#fPri').innerHTML=PRI.map((x,i)=>`<button type="button" data-p="${i}" aria-pressed="${i==p}" style="border-color:${x.c};${i==p?'background:'+x.c:''}">${x.n}</button>`).join('')}
 function renderSlots(){$('#slots').innerHTML=[0,1,2,3].map(i=>draft[i]?`<div class="slot"><img alt="Foto ${i+1}" src="${fotoUrl(esc(draft[i]),1)}" data-full="${esc(draft[i])}"><button type="button" class="x" data-rm="${i}" aria-label="Remover foto">✕</button></div>`:`<div class="slot">Foto ${i+1}</div>`).join('');
  $('#camBtn').disabled=$('#galBtn').disabled=draft.length>=4}
 async function addFiles(fs){const free=4-draft.length;const list=[...fs].slice(0,free);if(fs.length>free)toast('Máximo de 4 fotos por item');
  for(const f of list){toast('Salvando foto…');try{draft.push(await savePhoto(f));renderSlots()}catch(e){toast('Não foi possível salvar uma das fotos')}}}
-async function saveEd(e){e.preventDefault();const title=$('#fTitle').value.trim();if(!title)return;const now=Date.now();
+async function saveEd(e,next){e&&e.preventDefault&&e.preventDefault();const title=$('#fTitle').value.trim();if(!title)return;const now=Date.now();
  const it=cur?{...cur}:{id:uid(),created:now,done:false};
  Object.assign(it,{title,notes:$('#fNotes').value.trim(),list:$('#fList').value.trim(),due:$('#fDue').value,status:+$('#fPri').dataset.v?'recolhido':'aguardando',tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),photos:[...draft],updated:now,patrimonio:[0,1,2].map(i=>$('#fPat'+i).value.trim()).filter(Boolean),serie:$('#fSerie').value.trim(),tipo:$('#fTipo').value.trim(),marca:$('#fMarca').value.trim(),modelo:$('#fModelo').value.trim(),setor:$('#fSetor').value.trim(),etiqueta:etq});
+ if(loMode){it.list=$('#loName').value.trim();if(loEditIdx>=0)LO.items[loEditIdx]=it;else LO.items.push(it);loSave();
+  if(next){const keep={tipo:it.tipo,marca:it.marca,setor:it.setor,title:it.title,modelo:it.modelo};hideEd();openEd(null,true);$('#fTitle').value=keep.title;$('#fTipo').value=keep.tipo;$('#fMarca').value=keep.marca;$('#fSetor').value=keep.setor;$('#fModelo').value=keep.modelo;setTimeout(()=>$('#fPat0').focus(),60);toast('Adicionado ✓ ('+LO.items.length+' na lista)');return}
+  hideEd();loEditIdx=-1;loRender();$('#loOv').classList.remove('hide');toast('Na lista: '+LO.items.length);return}
  try{await saveItem(it)}catch(err){return toast('Erro ao salvar: o servidor está rodando no Termux?')}
  const i=items.findIndex(x=>x.id===it.id);if(i<0)items.push(it);else items[i]=it;
  hideEd();render();toast('Salvo no celular');setTimeout(checkBackup,1500)}
-function hideEd(){$('#edOv').classList.add('hide');cur=null;draft=[]}
-function cancelEd(){for(const p of draft)if(!(cur?.photos||[]).includes(p))delFoto(p);if(etq&&etq!==cur?.etiqueta)delFoto(etq);hideEd()}
+function hideEd(){$('#edOv').classList.add('hide');cur=null;draft=[];loMode=false}
+function cancelEd(){const wasLo=loMode;if(wasLo){setTimeout(()=>{loEditIdx=-1;loRender();$('#loOv').classList.remove('hide')},0)}for(const p of draft)if(!(cur?.photos||[]).includes(p))delFoto(p);if(etq&&etq!==cur?.etiqueta)delFoto(etq);hideEd()}
 
 /* ---------- backup no Google Drive (feito pelo servidor com rclone) ---------- */
 function showBackup(b){const quando=b.ultimo?new Date(b.ultimo).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'';
@@ -238,6 +241,31 @@ $('#ocOk').onclick=async()=>{const sel=[...document.querySelectorAll('#ocList [d
  $('#ocOk').disabled=false;$('#ocOv').classList.add('hide');render();toast(n+' equipamentos importados ✓')};
 $('#ocrIn').onchange=e=>{const f=[...e.target.files];e.target.value='';$('#mnOv').classList.add('hide');runOCR(f)};
 
+/* ---------- montar lista (salvar todos de uma vez) ---------- */
+let LO={name:'',items:[]};
+try{LO=JSON.parse(localStorage.getItem('descarte_lista'))||LO}catch(e){}
+function loSave(){LO.name=$('#loName').value.trim();try{localStorage.setItem('descarte_lista',JSON.stringify(LO))}catch(e){}loBtn()}
+function loBtn(){$('#loBtn').textContent=LO.items.length?`📋 Lista em montagem (${LO.items.length})`:'📋 Montar lista'}
+function loRender(){$('#loName').value=LO.name||'';const n=LO.items.length;
+ $('#loItems').innerHTML=n?LO.items.map((x,i)=>`<div class="loi">${(x.photos[0]||x.etiqueta)?`<img alt="" src="${fotoUrl(esc(x.photos[0]||x.etiqueta),1)}">`:'<img alt="" style="visibility:hidden">'}<div><div class="n">${i+1}. ${esc(x.title)}</div><div class="s">${esc([pats(x).map(p=>'Pat. '+p).join(' / '),x.serie&&'S/N '+x.serie,x.marca,x.setor].filter(Boolean).join(' · '))}${x.photos.length?' · 📷 '+x.photos.length:''}</div></div><div><button type="button" data-ed="${i}" aria-label="Editar">✎</button> <button type="button" class="dg" data-rm="${i}" aria-label="Remover">✕</button></div></div>`).join(''):'<div class="loempty">Nenhum equipamento ainda.<br>Toque em <b>+ Adicionar equipamento</b>.</div>';
+ $('#loSave').textContent=`Salvar todos (${n})`;$('#loSave').disabled=!n;loBtn()}
+$('#loBtn').onclick=()=>{if(!LO.name){const d=new Date();LO.name='Lista '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')}loRender();$('#loOv').classList.remove('hide')};
+$('#loName').oninput=loSave;
+$('#loAdd').onclick=()=>{if(!$('#loName').value.trim())return toast('Dê um nome para a lista');loSave();$('#loOv').classList.add('hide');loEditIdx=-1;openEd(null,true)};
+$('#nextBtn').onclick=()=>{if(!$('#fTitle').value.trim())return $('#fTitle').reportValidity();saveEd(null,true)};
+$('#loItems').onclick=async e=>{const r=e.target.closest('[data-rm]'),ed=e.target.closest('[data-ed]');
+ if(r){const i=+r.dataset.rm,x=LO.items[i];if(!(await ask('Tirar da lista?','“'+x.title+'” sai da lista e as fotos dele são apagadas.')))return;[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO.items.splice(i,1);loSave();loRender();return}
+ if(ed){loEditIdx=+ed.dataset.ed;$('#loOv').classList.add('hide');openEd(LO.items[loEditIdx],true)}};
+$('#loClose').onclick=()=>{loSave();$('#loOv').classList.add('hide')};
+$('#loDrop').onclick=async()=>{if(!(await ask('Descartar a lista toda?','Os '+LO.items.length+' equipamentos e as fotos deles serão apagados. Nada foi salvo ainda.')))return;for(const x of LO.items)[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO={name:'',items:[]};loSave();$('#loOv').classList.add('hide');toast('Lista descartada')};
+$('#loSave').onclick=async()=>{const name=$('#loName').value.trim();if(!name)return toast('Dê um nome para a lista');if(!LO.items.length)return;$('#loSave').disabled=true;let n=0;
+ for(const x of LO.items){x.list=name;x.updated=Date.now();try{await saveItem(x);const i=items.findIndex(y=>y.id===x.id);if(i<0)items.push(x);else items[i]=x;n++}catch(e){}}
+ const ok=n===LO.items.length;if(ok){LO={name:'',items:[]};loSave()}
+ $('#loOv').classList.add('hide');lst=name;st='all';$('#q').value='';render();
+ $('#lsH').textContent=ok?'Lista salva ✓':'Salvo em parte';$('#lsP').textContent=`“${name}”: ${n} equipamento${n>1?'s':''} salvo${n>1?'s':''}. Quer exportar ou fazer backup desta lista agora?`;$('#lsOv').classList.remove('hide')};
+$('#lsOv').onclick=async e=>{const b=e.target.closest('[data-e]');if(!b)return;$('#lsOv').classList.add('hide');if(b.dataset.e==='close')return;try{await exportAs(b.dataset.e)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
+loBtn();
+
 /* ---------- eventos ---------- */
 $('#fab').onclick=()=>openEd();
 $('#q').oninput=render;$('#sort').onchange=render;
@@ -254,7 +282,7 @@ $('#slots').onclick=e=>{const x=e.target.closest('[data-rm]');if(x){const p=draf
 $('#lbX').onclick=()=>$('#lb').classList.add('hide');
 $('#ed').onsubmit=saveEd;$('#cancelBtn').onclick=cancelEd;
 $('#delBtn').onclick=async()=>{const it=cur;if(!it)return;if(await ask('Excluir este item?','“'+it.title+'” e as fotos dele serão apagados do celular. A cópia no Google Drive vai para a pasta “lixeira”.')){hideEd();try{await delItem(it.id);items=items.filter(x=>x.id!==it.id);render();toast('Item excluído')}catch(e){toast('Erro ao excluir')}}};
-$('#menuBtn').onclick=()=>{$('#mnOv').classList.remove('hide');checkBackup()};
+$('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnOv').classList.remove('hide');checkBackup()};
 $('#mnOv').onclick=async e=>{if(e.target===$('#mnOv'))return $('#mnOv').classList.add('hide');const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;
  if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='ocr')return $('#ocrIn').click();if(k==='sync')return backupNow();
  $('#mnOv').classList.add('hide');try{await exportAs(k)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
