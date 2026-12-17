@@ -202,14 +202,20 @@ async function runOCR(files){if(!files.length)return;for(const o of ocItems)for(
  let w;try{w=await T.createWorker('por',1,{logger:m=>{if(m.status==='recognizing text')bar.style.width=Math.round(((cur.i+m.progress)/files.length)*100)+'%'}})}catch(e){msg.textContent='Erro ao iniciar o leitor de texto: '+e.message;return}
  const cur={i:0};
  for(;cur.i<files.length;cur.i++){msg.textContent=`Lendo imagem ${cur.i+1} de ${files.length}…`;
-  try{const f=files[cur.i];const u=URL.createObjectURL(f);const im=await loadImg(u);URL.revokeObjectURL(u);const k=Math.min(1,2400/Math.max(im.naturalWidth,im.naturalHeight));
-   const cv=document.createElement('canvas');cv.width=Math.round(im.naturalWidth*k);cv.height=Math.round(im.naturalHeight*k);cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
-   const r=await w.recognize(cv,{},{text:true,blocks:true});
-   const L=getLines(r.data).map(l=>({t:l.text||'',conf:l.confidence,x0:l.bbox.x0,y0:l.bbox.y0,x1:l.bbox.x1,y1:l.bbox.y1}));
-   const found=L.length?parseLines(L):parseOCR(r.data.text);
-   msg.textContent=`Procurando fotos na imagem ${cur.i+1}…`;
-   for(let q=0;q<found.length;q++){const o=found[q];if(o.y1==null)continue;const end=q+1<found.length?found[q+1].y0:cv.height;
-    for(const rc of findPhotos(cv,o.y1+2,end-2,L)){const b=await cropBlob(cv,rc);o.fotos.push({b,u:URL.createObjectURL(b)})}}
+  try{const f=files[cur.i];const u=URL.createObjectURL(f);const im=await loadImg(u);URL.revokeObjectURL(u);
+   // mantém o texto legível: ajusta pela LARGURA (prints longos não encolhem)
+   const iw=im.naturalWidth,k=iw>1400?1400/iw:(iw<900?900/iw:1);
+   const full=document.createElement('canvas');full.width=Math.round(iw*k);full.height=Math.round(im.naturalHeight*k);full.getContext('2d').drawImage(im,0,0,full.width,full.height);
+   const TH=2200,OV=600,found=[];
+   for(let ty=0;ty<full.height;ty+=TH-OV){const th=Math.min(TH,full.height-ty);if(ty>0&&th<OV)break;
+    const cv=document.createElement('canvas');cv.width=full.width;cv.height=th;cv.getContext('2d').drawImage(full,0,ty,full.width,th,0,0,full.width,th);
+    msg.textContent=`Lendo imagem ${cur.i+1} de ${files.length} (parte ${Math.floor(ty/(TH-OV))+1} de ${Math.max(1,Math.ceil((full.height-OV)/(TH-OV)))})…`;
+    const r=await w.recognize(cv,{},{text:true,blocks:true});
+    const L=getLines(r.data).map(l=>({t:l.text||'',conf:l.confidence,x0:l.bbox.x0,y0:l.bbox.y0,x1:l.bbox.x1,y1:l.bbox.y1}));
+    const part=L.length?parseLines(L):parseOCR(r.data.text);
+    for(let q=0;q<part.length;q++){const o=part[q];if(o.y1==null)continue;const end=q+1<part.length?part[q+1].y0:cv.height;
+     for(const rc of findPhotos(cv,o.y1+2,end-2,L)){const b=await cropBlob(cv,rc);o.fotos.push({b,u:URL.createObjectURL(b)})}}
+    found.push(...part);if(ty+th>=full.height)break}
    for(const o of found){const k=ocrKey(o);if(seen.has(k)){ocrMerge(seen.get(k),o);continue}seen.set(k,o);ocItems.push(o)}}catch(e){}
   bar.style.width=Math.round(((cur.i+1)/files.length)*100)+'%'}
  await w.terminate();ocItems.sort((a,b)=>a.n-b.n);for(const o of ocItems)o.dup=!!o.pat[0]&&items.some(x=>pats(x).includes(o.pat[0]));
