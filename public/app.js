@@ -78,7 +78,7 @@ async function addFiles(fs){const free=4-draft.length;const list=[...fs].slice(0
 async function saveEd(e,next){e&&e.preventDefault&&e.preventDefault();const title=$('#fTitle').value.trim();if(!title)return;const now=Date.now();
  const it=cur?{...cur}:{id:uid(),created:now,done:false};
  Object.assign(it,{title,notes:$('#fNotes').value.trim(),list:$('#fList').value.trim(),due:$('#fDue').value,status:+$('#fPri').dataset.v?'recolhido':'aguardando',tags:$('#fTags').value.split(',').map(s=>s.trim()).filter(Boolean),photos:[...draft],updated:now,patrimonio:[0,1,2].map(i=>$('#fPat'+i).value.trim()).filter(Boolean),serie:$('#fSerie').value.trim(),tipo:$('#fTipo').value.trim(),marca:$('#fMarca').value.trim(),modelo:$('#fModelo').value.trim(),setor:$('#fSetor').value.trim(),etiqueta:etq});
- if(loMode){it.list=$('#loName').value.trim();if(loEditIdx>=0)LO.items[loEditIdx]=it;else LO.items.push(it);loSave();
+ if(loMode){it.list=$('#loName').value.trim();if(cur&&cur._ex)it._ex=true;if(loEditIdx>=0)LO.items[loEditIdx]=it;else LO.items.push(it);loSave();
   if(next){const keep={tipo:it.tipo,marca:it.marca,setor:it.setor,title:it.title,modelo:it.modelo};hideEd();openEd(null,true);$('#fTitle').value=keep.title;$('#fTipo').value=keep.tipo;$('#fMarca').value=keep.marca;$('#fSetor').value=keep.setor;$('#fModelo').value=keep.modelo;setTimeout(()=>$('#fPat0').focus(),60);toast('Adicionado ✓ ('+LO.items.length+' na lista)');return}
   hideEd();loEditIdx=-1;loRender();$('#loOv').classList.remove('hide');toast('Na lista: '+LO.items.length);return}
  try{await saveItem(it)}catch(err){return toast('Erro ao salvar: o servidor está rodando no Termux?')}
@@ -197,7 +197,7 @@ async function cropBlob(cv,r){const c=document.createElement('canvas');c.width=r
 function getLines(d){if(d.lines&&d.lines.length)return d.lines;const o=[];for(const b of d.blocks||[])for(const p of b.paragraphs||[])for(const l of p.lines||[])o.push(l);return o}
 function ocrKey(o){return o.n+'|'+o.title.toLowerCase()}
 function ocrMerge(a,b){for(const k of['marca','tipo','modelo','setor','serie'])if(!a[k]&&b[k])a[k]=b[k];b.pat.forEach((v,i)=>{if(!a.pat[i]&&v)a.pat[i]=v});if(!a.fotos.length&&b.fotos.length)a.fotos=b.fotos}
-let ocItems=[];
+let ocItems=[],ocToList=false;
 async function runOCR(files){if(!files.length)return;for(const o of ocItems)for(const f of o.fotos||[])URL.revokeObjectURL(f.u);ocItems=[];const seen=new Map();
  $('#ocOv').classList.remove('hide');$('#ocH').textContent='Lendo as imagens…';$('#ocList').innerHTML='';$('#ocOk').classList.add('hide');$('#ocAll').classList.add('hide');
  const bar=$('#ocBar'),msg=$('#ocMsg');bar.style.width='0';
@@ -221,7 +221,8 @@ async function runOCR(files){if(!files.length)return;for(const o of ocItems)for(
     found.push(...part);if(ty+th>=full.height)break}
    for(const o of found){const k=ocrKey(o);if(seen.has(k)){ocrMerge(seen.get(k),o);continue}seen.set(k,o);ocItems.push(o)}}catch(e){}
   bar.style.width=Math.round(((cur.i+1)/files.length)*100)+'%'}
- await w.terminate();ocItems.sort((a,b)=>a.n-b.n);for(const o of ocItems)o.dup=!!o.pat[0]&&items.some(x=>pats(x).includes(o.pat[0]));
+ await w.terminate();ocItems.sort((a,b)=>a.n-b.n);for(const o of ocItems)o.dup=!!o.pat[0]&&(items.some(x=>pats(x).includes(o.pat[0]))||(ocToList&&LO.items.some(x=>pats(x).includes(o.pat[0]))));
+ $('#ocOk').textContent=ocToList?'Adicionar à lista':'Importar selecionados';
  if(!ocItems.length){$('#ocH').textContent='Nada encontrado';msg.textContent='Não achei equipamentos nas imagens. Use prints nítidos, com os títulos numerados (1. NOTEBOOK) e os campos “Patrimônio 1:”, “Marca:”, “Tipo:”.';return}
  const nd=ocItems.filter(o=>o.dup).length;
  $('#ocH').textContent=`Encontrei ${ocItems.length} equipamento${ocItems.length>1?'s':''}`;
@@ -232,14 +233,17 @@ async function runOCR(files){if(!files.length)return;for(const o of ocItems)for(
  $('#ocAll').classList.remove('hide');$('#ocOk').classList.remove('hide')}
 $('#ocList').oninput=e=>{const t=e.target,i=t.dataset.i;if(i==null)return;const o=ocItems[+i],k=t.dataset.k;if(k[0]==='p'&&k.length===2)o.pat[+k[1]]=t.value.trim();else o[k]=t.value.trim()};
 $('#ocTog').onchange=e=>{for(const c of document.querySelectorAll('#ocList [data-c]'))c.checked=e.target.checked};
-$('#ocNo').onclick=()=>$('#ocOv').classList.add('hide');
+$('#ocNo').onclick=()=>{$('#ocOv').classList.add('hide');if(ocToList){ocToList=false;loRender();$('#loOv').classList.remove('hide')}};
 $('#ocOk').onclick=async()=>{const sel=[...document.querySelectorAll('#ocList [data-c]')].filter(c=>c.checked).map(c=>ocItems[+c.dataset.c]);if(!sel.length)return toast('Marque pelo menos um');
  $('#ocOk').disabled=true;let n=0;
  for(const o of sel){const now=Date.now();const it={id:uid(),created:now,updated:now,done:false,title:o.title||o.tipo||'Equipamento',notes:'',list:'',due:'',status:'aguardando',tags:[],photos:[],etiqueta:'',patrimonio:o.pat.filter(Boolean),serie:o.serie,tipo:o.tipo,marca:o.marca,modelo:o.modelo,setor:o.setor};
   for(const f of o.fotos.slice(0,4)){try{it.photos.push(await savePhoto(f.b))}catch(e){}}
+  if(ocToList){it.list=$('#loName').value.trim();LO.items.push(it);n++;continue}
   try{await saveItem(it);items.push(it);n++}catch(e){}}
- $('#ocOk').disabled=false;$('#ocOv').classList.add('hide');render();toast(n+' equipamentos importados ✓')};
-$('#ocrIn').onchange=e=>{const f=[...e.target.files];e.target.value='';$('#mnOv').classList.add('hide');runOCR(f)};
+ $('#ocOk').disabled=false;$('#ocOv').classList.add('hide');
+ if(ocToList){ocToList=false;loSave();loRender();$('#loOv').classList.remove('hide');toast(n+' adicionados à lista ✓');return}
+ render();toast(n+' equipamentos importados ✓')};
+$('#ocrIn').onchange=e=>{const f=[...e.target.files];e.target.value='';if(!f.length){ocToList=false;return}$('#mnOv').classList.add('hide');$('#loOv').classList.add('hide');runOCR(f)};
 
 /* ---------- montar lista (salvar todos de uma vez) ---------- */
 let LO={name:'',items:[]};
@@ -247,19 +251,30 @@ try{LO=JSON.parse(localStorage.getItem('descarte_lista'))||LO}catch(e){}
 function loSave(){LO.name=$('#loName').value.trim();try{localStorage.setItem('descarte_lista',JSON.stringify(LO))}catch(e){}loBtn()}
 function loBtn(){$('#loBtn').textContent=LO.items.length?`📋 Lista em montagem (${LO.items.length})`:'📋 Montar lista'}
 function loRender(){$('#loName').value=LO.name||'';const n=LO.items.length;
- $('#loItems').innerHTML=n?LO.items.map((x,i)=>`<div class="loi">${(x.photos[0]||x.etiqueta)?`<img alt="" src="${fotoUrl(esc(x.photos[0]||x.etiqueta),1)}">`:'<img alt="" style="visibility:hidden">'}<div><div class="n">${i+1}. ${esc(x.title)}</div><div class="s">${esc([pats(x).map(p=>'Pat. '+p).join(' / '),x.serie&&'S/N '+x.serie,x.marca,x.setor].filter(Boolean).join(' · '))}${x.photos.length?' · 📷 '+x.photos.length:''}</div></div><div><button type="button" data-ed="${i}" aria-label="Editar">✎</button> <button type="button" class="dg" data-rm="${i}" aria-label="Remover">✕</button></div></div>`).join(''):'<div class="loempty">Nenhum equipamento ainda.<br>Toque em <b>+ Adicionar equipamento</b>.</div>';
+ $('#loItems').innerHTML=n?LO.items.map((x,i)=>`<div class="loi">${(x.photos[0]||x.etiqueta)?`<img alt="" src="${fotoUrl(esc(x.photos[0]||x.etiqueta),1)}">`:'<img alt="" style="visibility:hidden">'}<div><div class="n">${i+1}. ${esc(x.title)}${x._ex?'<span class="tagx">já cadastrado</span>':''}</div><div class="s">${esc([pats(x).map(p=>'Pat. '+p).join(' / '),x.serie&&'S/N '+x.serie,x.marca,x.setor].filter(Boolean).join(' · '))}${x.photos.length?' · 📷 '+x.photos.length:''}</div></div><div><button type="button" data-ed="${i}" aria-label="Editar">✎</button> <button type="button" class="dg" data-rm="${i}" aria-label="Remover">✕</button></div></div>`).join(''):'<div class="loempty">Nenhum equipamento ainda.<br>Toque em <b>+ Adicionar equipamento</b>.</div>';
  $('#loSave').textContent=`Salvar todos (${n})`;$('#loSave').disabled=!n;loBtn()}
 $('#loBtn').onclick=()=>{if(!LO.name){const d=new Date();LO.name='Lista '+String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')}loRender();$('#loOv').classList.remove('hide')};
 $('#loName').oninput=loSave;
 $('#loAdd').onclick=()=>{if(!$('#loName').value.trim())return toast('Dê um nome para a lista');loSave();$('#loOv').classList.add('hide');loEditIdx=-1;openEd(null,true)};
 $('#nextBtn').onclick=()=>{if(!$('#fTitle').value.trim())return $('#fTitle').reportValidity();saveEd(null,true)};
 $('#loItems').onclick=async e=>{const r=e.target.closest('[data-rm]'),ed=e.target.closest('[data-ed]');
- if(r){const i=+r.dataset.rm,x=LO.items[i];if(!(await ask('Tirar da lista?','“'+x.title+'” sai da lista e as fotos dele são apagadas.')))return;[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO.items.splice(i,1);loSave();loRender();return}
+ if(r){const i=+r.dataset.rm,x=LO.items[i];if(!(await ask('Tirar da lista?',x._ex?'“'+x.title+'” sai da lista, mas continua salvo no app.':'“'+x.title+'” sai da lista e as fotos dele são apagadas.')))return;if(!x._ex)[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO.items.splice(i,1);loSave();loRender();return}
  if(ed){loEditIdx=+ed.dataset.ed;$('#loOv').classList.add('hide');openEd(LO.items[loEditIdx],true)}};
+function pkRender(){const q=$('#pkQ').value.trim().toLowerCase(),inL=new Set(LO.items.map(x=>x.id));
+ const a=items.filter(x=>!inL.has(x.id)&&(!q||(x.title+' '+pats(x).join(' ')+' '+(x.serie||'')+' '+(x.marca||'')+' '+(x.modelo||'')+' '+(x.setor||'')+' '+(x.list||'')).toLowerCase().includes(q))).sort((x,y)=>y.updated-x.updated);
+ $('#pkList').innerHTML=a.length?a.map(x=>`<label class="pk"><input type="checkbox" value="${esc(x.id)}"><img alt="" ${(x.photos[0]||x.etiqueta)?`src="${fotoUrl(esc(x.photos[0]||x.etiqueta),1)}"`:'style="visibility:hidden"'}><div><div class="n">${esc(x.title)}</div><div class="s">${esc([pats(x).map(p=>'Pat. '+p).join(' / '),x.marca,x.setor,x.list&&'Lista: '+x.list].filter(Boolean).join(' · '))}</div></div></label>`).join(''):'<div class="loempty">Nenhum equipamento encontrado.</div>';$('#pkAll').checked=false}
+$('#loPick').onclick=()=>{if(!items.length)return toast('Ainda não há equipamentos salvos');loSave();$('#pkQ').value='';pkRender();$('#loOv').classList.add('hide');$('#pkOv').classList.remove('hide')};
+$('#pkQ').oninput=pkRender;
+$('#pkAll').onchange=e=>{for(const c of document.querySelectorAll('#pkList input'))c.checked=e.target.checked};
+$('#pkNo').onclick=()=>{$('#pkOv').classList.add('hide');loRender();$('#loOv').classList.remove('hide')};
+$('#pkOk').onclick=()=>{const ids=[...document.querySelectorAll('#pkList input:checked')].map(c=>c.value);if(!ids.length)return toast('Marque pelo menos um');
+ for(const id of ids){const x=items.find(y=>y.id===id);if(x)LO.items.push({...JSON.parse(JSON.stringify(x)),_ex:true})}
+ loSave();$('#pkOv').classList.add('hide');loRender();$('#loOv').classList.remove('hide');toast(ids.length+' adicionado'+(ids.length>1?'s':'')+' à lista')};
+$('#loOcr').onclick=()=>{if(!$('#loName').value.trim())return toast('Dê um nome para a lista');loSave();ocToList=true;$('#ocrIn').click()};
 $('#loClose').onclick=()=>{loSave();$('#loOv').classList.add('hide')};
-$('#loDrop').onclick=async()=>{if(!(await ask('Descartar a lista toda?','Os '+LO.items.length+' equipamentos e as fotos deles serão apagados. Nada foi salvo ainda.')))return;for(const x of LO.items)[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO={name:'',items:[]};loSave();$('#loOv').classList.add('hide');toast('Lista descartada')};
+$('#loDrop').onclick=async()=>{if(!(await ask('Descartar a lista toda?','Os equipamentos novos desta lista e as fotos deles serão apagados. Os que já estavam cadastrados continuam no app.')))return;for(const x of LO.items)if(!x._ex)[...x.photos,x.etiqueta].filter(Boolean).forEach(delFoto);LO={name:'',items:[]};loSave();$('#loOv').classList.add('hide');toast('Lista descartada')};
 $('#loSave').onclick=async()=>{const name=$('#loName').value.trim();if(!name)return toast('Dê um nome para a lista');if(!LO.items.length)return;$('#loSave').disabled=true;let n=0;
- for(const x of LO.items){x.list=name;x.updated=Date.now();try{await saveItem(x);const i=items.findIndex(y=>y.id===x.id);if(i<0)items.push(x);else items[i]=x;n++}catch(e){}}
+ for(const x0 of LO.items){const{_ex,...x}=x0;x.list=name;x.updated=Date.now();try{await saveItem(x);const i=items.findIndex(y=>y.id===x.id);if(i<0)items.push(x);else items[i]=x;n++}catch(e){}}
  const ok=n===LO.items.length;if(ok){LO={name:'',items:[]};loSave()}
  $('#loOv').classList.add('hide');lst=name;st='all';$('#q').value='';render();
  $('#lsH').textContent=ok?'Lista salva ✓':'Salvo em parte';$('#lsP').textContent=`“${name}”: ${n} equipamento${n>1?'s':''} salvo${n>1?'s':''}. Quer exportar ou fazer backup desta lista agora?`;$('#lsOv').classList.remove('hide')};
@@ -284,7 +299,7 @@ $('#ed').onsubmit=saveEd;$('#cancelBtn').onclick=cancelEd;
 $('#delBtn').onclick=async()=>{const it=cur;if(!it)return;if(await ask('Excluir este item?','“'+it.title+'” e as fotos dele serão apagados do celular. A cópia no Google Drive vai para a pasta “lixeira”.')){hideEd();try{await delItem(it.id);items=items.filter(x=>x.id!==it.id);render();toast('Item excluído')}catch(e){toast('Erro ao excluir')}}};
 $('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnOv').classList.remove('hide');checkBackup()};
 $('#mnOv').onclick=async e=>{if(e.target===$('#mnOv'))return $('#mnOv').classList.add('hide');const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;
- if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='ocr')return $('#ocrIn').click();if(k==='sync')return backupNow();
+ if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='ocr'){ocToList=false;return $('#ocrIn').click()}if(k==='sync')return backupNow();
  $('#mnOv').classList.add('hide');try{await exportAs(k)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
 $('#impIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){$('#mnOv').classList.add('hide');importJSON(f)}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#crOv').classList.contains('hide'))return $('#crOv').classList.add('hide');if(!$('#lb').classList.contains('hide'))$('#lbX').click();else if(!$('#edOv').classList.contains('hide'))cancelEd();else $('#mnOv').classList.add('hide')}});
