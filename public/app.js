@@ -48,7 +48,7 @@ function renderChips(){const t=today(),c={all:items.length,pend:items.filter(x=>
  $('#nPend').textContent=c.ag;
  $('#stChips').innerHTML=[['all','Todos'],['ag','Aguardando'],['rec','Recolhidos'],['pend','Pendentes'],['late','Atrasados'],['done','Concluídos'],['photo','Com fotos']].map(([k,n])=>`<button class="chip" data-st="${k}" aria-pressed="${st===k}">${n} · ${c[k]}</button>`).join('');
  const L=[...new Set(items.map(x=>x.list).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));if(lst&&!L.includes(lst))lst='';
- $('#listChips').innerHTML=L.length?[`<button class="chip" data-l="" aria-pressed="${!lst}">Todas as listas</button>`,...L.map(l=>`<button class="chip" data-l="${esc(l)}" aria-pressed="${lst===l}">${esc(l)}</button>`)].join(''):'';
+ $('#listChips').innerHTML=L.length?[`<button class="chip" data-l="" aria-pressed="${!lst}">Todas as listas</button>`,...L.map(l=>{const a=items.filter(x=>x.list===l),ok=a.length&&a.every(x=>pi(x));return `<button class="chip" data-l="${esc(l)}" aria-pressed="${lst===l}">${ok?'✔ ':''}${esc(l)}</button>`})].join(''):'';
  $('#dlLists').innerHTML=L.map(l=>`<option value="${esc(l)}">`).join('');
  const uniq=k=>[...new Set(items.map(x=>x[k]).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'pt'));
  const S=uniq('setor');if(sst&&!S.includes(sst))sst='';
@@ -56,7 +56,11 @@ function renderChips(){const t=today(),c={all:items.length,pend:items.filter(x=>
  $('#dlSetores').innerHTML=S.map(l=>`<option value="${esc(l)}">`).join('');
  $('#dlMarcas').innerHTML=uniq('marca').map(l=>`<option value="${esc(l)}">`).join('');
  $('#dlTipos').innerHTML=uniq('tipo').map(l=>`<option value="${esc(l)}">`).join('')}
-function render(){renderChips();const a=filtered(),t=today();
+function renderHead(){const h=$('#listHead');if(!lst){h.innerHTML='';return}const a=items.filter(x=>x.list===lst),r=a.filter(x=>pi(x)).length,all=a.length&&r===a.length,none=r===0;
+ h.innerHTML=`<div class="lh ${all?'ok':''}"><div><div class="t1">📁 ${esc(lst)}</div><div class="t2">${a.length} equipamento${a.length===1?'':'s'} · ${r} recolhido${r===1?'':'s'}${all?' · lista recolhida ✔':none?' · aguardando recolhimento':''}</div></div>
+ <div class="bar3"><i style="width:${a.length?Math.round(r/a.length*100):0}%"></i></div>
+ <div class="seg"><button type="button" class="r" data-ls="recolhido" aria-pressed="${!!all}">✔ Recolhida</button><button type="button" class="a" data-ls="aguardando" aria-pressed="${none}">Aguardando</button></div></div>`}
+function render(){renderChips();renderHead();const a=filtered(),t=today();
  if(!items.length){$('#list').innerHTML='<div class="empty"><b>Nenhum item ainda</b>Toque em “+ Novo item” para criar o primeiro. Você pode anexar até 4 fotos em cada um.</div>';return}
  if(!a.length){$('#list').innerHTML='<div class="empty"><b>Nada encontrado</b>Mude o filtro ou a pesquisa.</div>';return}
  $('#list').innerHTML=a.map(x=>`<div class="it ${x.done?'done':''} ${sel&&sel.has(x.id)?'sel':''}" data-id="${esc(x.id)}">
@@ -176,7 +180,7 @@ function parseLines(L){const out=[];let c=null;
   if((m=l.match(/patrim\S*\s*([123])\s*[:;.]?\s*(.*)$/i))){c.pat[+m[1]-1]=fixPat(m[2]);continue}
   if((m=l.match(/patrim\S*\s*[:;]\s*(.*)$/i))){const i=c.pat.findIndex(v=>!v);if(i>=0)c.pat[i]=fixPat(m[1]);continue}
   let hit=false;
-  for(const[k,re]of[['marca',/marca\s*[:;]\s*(.+?)(?=\s*[·•|\-–]\s*\S+\s*[:;]|$)/i],['tipo',/tipo\s*[:;]\s*(.+?)(?=\s*[·•|\-–]\s*\S+\s*[:;]|$)/i],['modelo',/modelo\S*\s*[:;]\s*(.+?)(?=\s*[·•|\-–]\s*\S+\s*[:;]|$)/i],['setor',/setor\s*[:;]\s*(.+?)(?=\s*[·•|\-–]\s*\S+\s*[:;]|$)/i],['serie',/(?:s[ée]rie|s\/n|serial)\S*\s*[:;]\s*(.+?)(?=\s*[·•|\-–]\s*\S+\s*[:;]|$)/i]]){
+  for(const[k,re]of[['marca',/marca\s*[:;]\s*(.+?)(?=\s*[·•|\-–+*]\s*\S+\s*[:;]|$)/i],['tipo',/tipo\s*[:;]\s*(.+?)(?=\s*[·•|\-–+*]\s*\S+\s*[:;]|$)/i],['modelo',/modelo\S*\s*[:;]\s*(.+?)(?=\s*[·•|\-–+*]\s*\S+\s*[:;]|$)/i],['setor',/setor\s*[:;]\s*(.+?)(?=\s*[·•|\-–+*]\s*\S+\s*[:;]|$)/i],['serie',/(?:s[ée]rie|s\/n|serial)\S*\s*[:;]\s*(.+?)(?=\s*[·•|\-–+*]\s*\S+\s*[:;]|$)/i]]){
    if((m=l.match(re))){c[k]=k==='serie'?fixPat(m[1]):clean(m[1]);hit=true}}
  }
  return out}
@@ -295,6 +299,10 @@ $('#selRec').onclick=async()=>{const n=await bulkStatus([...sel],'recolhido');se
 $('#selAg').onclick=async()=>{const n=await bulkStatus([...sel],'aguardando');sel=null;selUpd();render();toast(n+' marcados como Aguardando')};
 $('#selDel').onclick=async()=>{const ids=[...sel];if(!(await ask('Apagar '+ids.length+' equipamento'+(ids.length>1?'s':'')+'?','Eles e as fotos deles serão apagados do celular. Isso não pode ser desfeito.')))return;
  let n=0;for(const id of ids){try{await delItem(id);n++}catch(e){}}items=items.filter(x=>!ids.includes(x.id));sel=null;selUpd();render();toast(n+' apagados')};
+
+$('#listHead').onclick=async e=>{const b=e.target.closest('[data-ls]');if(!b||!lst)return;const v=b.dataset.ls,a=items.filter(x=>x.list===lst);
+ if(!(await ask(v==='recolhido'?'Marcar a lista como recolhida?':'Voltar a lista para aguardando?','Os '+a.length+' equipamentos de “'+lst+'” ficarão como “'+(v==='recolhido'?'Recolhido':'Aguardando')+'”.')))return;
+ const n=await bulkStatus(a.map(x=>x.id),v);toast('“'+lst+'”: '+n+' '+(v==='recolhido'?'recolhidos ✔':'aguardando'))};
 
 /* ---------- eventos ---------- */
 $('#fab').onclick=()=>openEd();
