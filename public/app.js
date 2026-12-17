@@ -7,7 +7,7 @@ const PRI=[{n:'Aguardando',c:'var(--p2)'},{n:'Recolhido',c:'var(--ok)'}];
 const pi=x=>x&&x.status==='recolhido'?1:0;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const fmtD=s=>{if(!s)return'';const[y,m,d]=s.split('-');return d+'/'+m+'/'+y};
-let items=[],st='all',lst='',sst='';
+let items=[],st='all',lst='',sst='',sel=null;
 const pats=x=>(x.patrimonio||[]).filter(Boolean);
 
 function toast(t){const e=$('#toast');e.textContent=t;e.classList.remove('hide');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.add('hide'),3200)}
@@ -59,8 +59,8 @@ function renderChips(){const t=today(),c={all:items.length,pend:items.filter(x=>
 function render(){renderChips();const a=filtered(),t=today();
  if(!items.length){$('#list').innerHTML='<div class="empty"><b>Nenhum item ainda</b>Toque em “+ Novo item” para criar o primeiro. Você pode anexar até 4 fotos em cada um.</div>';return}
  if(!a.length){$('#list').innerHTML='<div class="empty"><b>Nada encontrado</b>Mude o filtro ou a pesquisa.</div>';return}
- $('#list').innerHTML=a.map(x=>`<div class="it ${x.done?'done':''}" data-id="${esc(x.id)}">
-<button class="ck" role="checkbox" aria-checked="${x.done}" aria-label="Concluir" style="--pc:${PRI[pi(x)].c}" data-ck></button>
+ $('#list').innerHTML=a.map(x=>`<div class="it ${x.done?'done':''} ${sel&&sel.has(x.id)?'sel':''}" data-id="${esc(x.id)}">
+<button class="ck" role="checkbox" aria-checked="${sel?sel.has(x.id):x.done}" aria-label="Concluir" style="--pc:${PRI[pi(x)].c}" data-ck></button>
 <div><button class="t" data-op>${esc(x.title)}</button> <span class="stb ${pi(x)?'ok':''}">${PRI[pi(x)].n}</span>
 ${(pats(x).length||x.serie||x.tipo||x.modelo||x.setor)?`<div class="idl">${pats(x).map(n=>`<b>Pat. ${esc(n)}</b>`).join('')}${x.serie?`<span>S/N ${esc(x.serie)}</span>`:''}${(x.tipo||x.marca||x.modelo)?`<span>${esc([x.tipo,x.marca,x.modelo].filter(Boolean).join(' · '))}</span>`:''}${x.setor?`<span>🏢 ${esc(x.setor)}</span>`:''}</div>`:''}${x.etiqueta?`<img class="etq" alt="Etiqueta" loading="lazy" src="${fotoUrl(esc(x.etiqueta),1)}" data-op>`:''}
 <div class="meta">${x.list?`<span>📁 ${esc(x.list)}</span>`:''}${x.due?`<span class="${!x.done&&x.due<t?'late':''}">📅 ${fmtD(x.due)}</span>`:''}${x.photos.length?`<span>📷 ${x.photos.length}</span>`:''}${x.tags.map(g=>`<span class="tag">#${esc(g)}</span>`).join('')}</div>
@@ -284,6 +284,18 @@ $('#loSave').onclick=async()=>{const name=$('#loName').value.trim();if(!name)ret
 $('#lsOv').onclick=async e=>{const b=e.target.closest('[data-e]');if(!b)return;$('#lsOv').classList.add('hide');if(b.dataset.e==='close')return;try{await exportAs(b.dataset.e)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
 loBtn();
 
+/* ---------- seleção em lote ---------- */
+function selUpd(){const on=!!sel;document.body.classList.toggle('selmode',on);$('#selBar').classList.toggle('hide',!on);$('#fab').classList.toggle('hide',on);
+ $('#selBtn').textContent=on?'☑ Selecionando…':'☑ Selecionar';if(on){$('#selN').textContent=sel.size+' selecionado'+(sel.size===1?'':'s');for(const b of['#selRec','#selAg','#selDel'])$(b).disabled=!sel.size}}
+async function bulkStatus(ids,stt){let n=0;const now=Date.now();for(const id of ids){const it=items.find(x=>x.id===id);if(!it)continue;if((it.status||'aguardando')===stt){n++;continue}it.status=stt;it.updated=now;try{await saveItem(it);n++}catch(e){}}render();return n}
+$('#selBtn').onclick=()=>{sel=sel?null:new Set();selUpd();render()};
+$('#selNo').onclick=()=>{sel=null;selUpd();render()};
+$('#selAll').onclick=()=>{const ids=filtered().map(x=>x.id);const all=ids.every(id=>sel.has(id));for(const id of ids)all?sel.delete(id):sel.add(id);selUpd();render()};
+$('#selRec').onclick=async()=>{const n=await bulkStatus([...sel],'recolhido');sel=null;selUpd();render();toast(n+' marcados como Recolhido ✔')};
+$('#selAg').onclick=async()=>{const n=await bulkStatus([...sel],'aguardando');sel=null;selUpd();render();toast(n+' marcados como Aguardando')};
+$('#selDel').onclick=async()=>{const ids=[...sel];if(!(await ask('Apagar '+ids.length+' equipamento'+(ids.length>1?'s':'')+'?','Eles e as fotos deles serão apagados do celular. Isso não pode ser desfeito.')))return;
+ let n=0;for(const id of ids){try{await delItem(id);n++}catch(e){}}items=items.filter(x=>!ids.includes(x.id));sel=null;selUpd();render();toast(n+' apagados')};
+
 /* ---------- eventos ---------- */
 $('#fab').onclick=()=>openEd();
 $('#q').oninput=render;$('#sort').onchange=render;
@@ -291,6 +303,7 @@ $('#stChips').onclick=e=>{const b=e.target.closest('[data-st]');if(b){st=b.datas
 $('#setChips').onclick=e=>{const b=e.target.closest('[data-s]');if(b){sst=b.dataset.s;render()}};
 $('#listChips').onclick=e=>{const b=e.target.closest('[data-l]');if(b){lst=b.dataset.l;render()}};
 $('#list').onclick=async e=>{const r=e.target.closest('.it');if(!r)return;const it=items.find(x=>x.id===r.dataset.id);if(!it)return;
+ if(sel){if(sel.has(it.id))sel.delete(it.id);else sel.add(it.id);selUpd();render();return}
  if(e.target.closest('[data-ck]')){it.done=!it.done;it.updated=Date.now();render();try{await saveItem(it);if(it.done)toast('Concluído ✓')}catch(err){toast('Erro ao salvar')}}else if(e.target.closest('[data-op]'))openEd(it)};
 $('#fPri').onclick=e=>{const b=e.target.closest('[data-p]');if(b)setPri(+b.dataset.p)};
 $('#camBtn').onclick=()=>$('#camIn').click();$('#galBtn').onclick=()=>$('#galIn').click();
@@ -300,9 +313,10 @@ $('#slots').onclick=e=>{const x=e.target.closest('[data-rm]');if(x){const p=draf
 $('#lbX').onclick=()=>$('#lb').classList.add('hide');
 $('#ed').onsubmit=saveEd;$('#cancelBtn').onclick=cancelEd;
 $('#delBtn').onclick=async()=>{const it=cur;if(!it)return;if(await ask('Excluir este item?','“'+it.title+'” e as fotos dele serão apagados do celular. A cópia no Google Drive vai para a pasta “lixeira”.')){hideEd();try{await delItem(it.id);items=items.filter(x=>x.id!==it.id);render();toast('Item excluído')}catch(e){toast('Erro ao excluir')}}};
-$('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnDel').classList.toggle('hide',!lst);$('#mnOv').classList.remove('hide');checkBackup()};
+$('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnDel').classList.toggle('hide',!lst);$('#mnRec').classList.toggle('hide',!lst);$('#mnOv').classList.remove('hide');checkBackup()};
 $('#mnOv').onclick=async e=>{if(e.target===$('#mnOv'))return $('#mnOv').classList.add('hide');const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;
  if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='dellist'){const a=items.filter(x=>x.list===lst);if(!(await ask('Excluir a lista “'+lst+'”?','Os '+a.length+' equipamentos desta lista e as fotos deles serão apagados. Faça um backup antes, se quiser guardar.')))return;$('#mnOv').classList.add('hide');let n=0;for(const x of a){try{await delItem(x.id);n++}catch(e){}}items=items.filter(x=>!(x.list===lst&&a.includes(x)));lst='';render();return toast(n+' equipamentos excluídos')}
+ if(k==='reclist'){const a=items.filter(x=>x.list===lst);$('#mnOv').classList.add('hide');const n=await bulkStatus(a.map(x=>x.id),'recolhido');return toast('Lista “'+lst+'”: '+n+' recolhidos ✔')}
  if(k==='ocr'){ocToList=false;return $('#ocrIn').click()}if(k==='sync')return backupNow();
  $('#mnOv').classList.add('hide');try{await exportAs(k)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
 $('#impIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){$('#mnOv').classList.add('hide');importJSON(f)}};
