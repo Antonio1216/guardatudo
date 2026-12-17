@@ -163,7 +163,10 @@ $('#etqBox').onclick=e=>{if(e.target.closest('#etqRm')){if(etq!==cur?.etiqueta)d
 
 /* ---------- importar de prints/fotos (OCR) ---------- */
 const clean=v=>{v=(v||'').replace(/^[\s:;.|-]+|[\s|]+$/g,'').trim();return /^[—–\-_.~]*$/.test(v)?'':v};
-const fixPat=v=>(clean(v).split(/\s+/)[0]||'').toUpperCase();
+// junta as partes do patrimônio (ex.: "ALFO 0189", "TRANSNORDESTINA 001891") e ignora lixo do OCR (ícones lidos como "YW")
+const fixPat=v=>{const t=clean(v).replace(/[|]/g,' ').split(/\s+/).filter(Boolean);if(!t.length)return'';const o=[t[0]];
+ for(let i=1;i<t.length;i++){if(/\d/.test(t[i])||(!/\d/.test(o.join(''))&&/^[A-Z0-9\-\/.]{2,}$/.test(t[i])&&/\d/.test(t[i+1]||'')))o.push(t[i]);else break}
+ return o.join(' ').toUpperCase()};
 function parseOCR(txt){return parseLines(txt.split(/\n/).map(t=>({t})))}
 function parseLines(L){const out=[];let c=null;
  for(const ln of L){let l=(ln.t||'').replace(/[“”"]/g,'').trim();if(!l)continue;let m;
@@ -297,9 +300,10 @@ $('#slots').onclick=e=>{const x=e.target.closest('[data-rm]');if(x){const p=draf
 $('#lbX').onclick=()=>$('#lb').classList.add('hide');
 $('#ed').onsubmit=saveEd;$('#cancelBtn').onclick=cancelEd;
 $('#delBtn').onclick=async()=>{const it=cur;if(!it)return;if(await ask('Excluir este item?','“'+it.title+'” e as fotos dele serão apagados do celular. A cópia no Google Drive vai para a pasta “lixeira”.')){hideEd();try{await delItem(it.id);items=items.filter(x=>x.id!==it.id);render();toast('Item excluído')}catch(e){toast('Erro ao excluir')}}};
-$('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnOv').classList.remove('hide');checkBackup()};
+$('#menuBtn').onclick=()=>{const n=filtered().length;$('#mnOv h2').textContent=lst?`Exportar lista “${lst}” (${n})`:`Exportar e backup (${n} itens)`;$('#mnDel').classList.toggle('hide',!lst);$('#mnOv').classList.remove('hide');checkBackup()};
 $('#mnOv').onclick=async e=>{if(e.target===$('#mnOv'))return $('#mnOv').classList.add('hide');const b=e.target.closest('[data-x]');if(!b)return;const k=b.dataset.x;
- if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='ocr'){ocToList=false;return $('#ocrIn').click()}if(k==='sync')return backupNow();
+ if(k==='close')return $('#mnOv').classList.add('hide');if(k==='import')return $('#impIn').click();if(k==='dellist'){const a=items.filter(x=>x.list===lst);if(!(await ask('Excluir a lista “'+lst+'”?','Os '+a.length+' equipamentos desta lista e as fotos deles serão apagados. Faça um backup antes, se quiser guardar.')))return;$('#mnOv').classList.add('hide');let n=0;for(const x of a){try{await delItem(x.id);n++}catch(e){}}items=items.filter(x=>!(x.list===lst&&a.includes(x)));lst='';render();return toast(n+' equipamentos excluídos')}
+ if(k==='ocr'){ocToList=false;return $('#ocrIn').click()}if(k==='sync')return backupNow();
  $('#mnOv').classList.add('hide');try{await exportAs(k)}catch(err){toast('Erro ao exportar. PDF e Excel precisam de internet na primeira vez.')}};
 $('#impIn').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f){$('#mnOv').classList.add('hide');importJSON(f)}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('#crOv').classList.contains('hide'))return $('#crOv').classList.add('hide');if(!$('#lb').classList.contains('hide'))$('#lbX').click();else if(!$('#edOv').classList.contains('hide'))cancelEd();else $('#mnOv').classList.add('hide')}});
