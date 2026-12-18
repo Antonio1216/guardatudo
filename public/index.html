@@ -125,6 +125,9 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 160px}
 .menu h3{font-size:15px;margin:10px 0 0}
 .etqbox{min-height:70px;border:2px dashed var(--line);border-radius:10px;display:grid;place-items:center;color:var(--soft);font-size:13px;background:var(--card);position:relative;overflow:hidden}
 .etqbox img{width:100%;height:auto;display:block;cursor:zoom-in}
+.etqbox.has{grid-template-columns:repeat(3,1fr);gap:6px;padding:6px;place-items:start stretch}
+.etqbox .et{position:relative;border-radius:8px;overflow:hidden}
+.etqs{display:flex;gap:4px;flex-wrap:wrap}
 .etqbox .x{position:absolute;top:6px;right:6px;width:32px;height:32px;min-height:0;padding:0;border-radius:50%;background:rgba(0,0,0,.65);color:#fff;border:0}
 .crop{background:#0b0e12;color:#fff;width:100%;max-width:720px;margin:auto;display:flex;flex-direction:column;height:100%;max-height:100vh}
 .crh{padding:12px 16px;display:grid;font-size:13px;color:#c9d1d9}.crh b{font-size:17px;color:#fff}
@@ -189,8 +192,6 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 160px}
     <div class="f"><label for="fTitle">Título</label><input id="fTitle" required maxlength="200"></div>
     <fieldset class="idf">
       <legend>Identificação</legend>
-      <div class="f"><span class="lbl">Número de patrimônio (até 3)</span>
-        <div class="row3"><input id="fPat0" inputmode="numeric" placeholder="Patrimônio 1" aria-label="Patrimônio 1"><input id="fPat1" inputmode="numeric" placeholder="Patrimônio 2" aria-label="Patrimônio 2"><input id="fPat2" inputmode="numeric" placeholder="Patrimônio 3" aria-label="Patrimônio 3"></div></div>
       <div class="row">
         <div class="f"><label for="fSerie">Número de série</label><input id="fSerie" autocapitalize="characters"></div>
         <div class="f"><label for="fMarca">Marca</label><input id="fMarca" list="dlMarcas" placeholder="Ex.: DELL, HP"><datalist id="dlMarcas"></datalist></div>
@@ -200,9 +201,9 @@ main{max-width:820px;margin:0 auto;padding:4px 16px 160px}
         <div class="f"><label for="fModelo">Modelo/nome</label><input id="fModelo" placeholder="Ex.: Dell Latitude 5420"></div>
       </div>
       <div class="f"><label for="fSetor">Setor</label><input id="fSetor" list="dlSetores" placeholder="Ex.: RH, Financeiro"><datalist id="dlSetores"></datalist></div>
-      <div class="f"><span class="lbl">Foto da etiqueta de patrimônio</span>
+      <div class="f"><span class="lbl">Fotos dos patrimônios (até 3)</span>
         <div id="etqBox" class="etqbox"></div>
-        <div class="phb"><button type="button" id="etqCam">📷 Fotografar etiqueta</button><button type="button" id="etqGal">🖼 Galeria</button></div>
+        <div class="phb"><button type="button" id="etqCam">📷 Fotografar patrimônio</button><button type="button" id="etqGal">🖼 Galeria</button></div>
         <input type="file" id="etqCamIn" accept="image/*" capture="environment" class="hide">
         <input type="file" id="etqGalIn" accept="image/*" class="hide">
       </div>
